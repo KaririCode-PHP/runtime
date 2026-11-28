@@ -28,9 +28,9 @@ final class ListenAddressTest extends TestCase
     {
         $address = ListenAddress::fromString($listen);
 
-        $this->assertSame($host, $address->host, 'IPv6 hosts must be stored without brackets');
-        $this->assertSame($port, $address->port);
-        $this->assertSame($isIpv6, $address->isIpv6);
+        self::assertSame($host, $address->host, 'IPv6 hosts must be stored without brackets');
+        self::assertSame($port, $address->port);
+        self::assertSame($isIpv6, $address->isIpv6);
     }
 
     /**

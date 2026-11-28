@@ -29,6 +29,6 @@ final class RecordingLogger extends AbstractLogger
      */
     public function recordsAt(string $level): array
     {
-        return array_values(array_filter($this->records, static fn (array $r): bool => $r['level'] === $level));
+        return array_values(array_filter($this->records, static fn(array $r): bool => $r['level'] === $level));
     }
 }

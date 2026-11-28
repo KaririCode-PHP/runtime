@@ -20,8 +20,7 @@ final class TestRuntimeDriver implements RuntimeDriver
     public function __construct(
         public readonly RequestSandbox $sandbox,
         public readonly WorkerLifecycle $lifecycle,
-    ) {
-    }
+    ) {}
 
     public static function isAvailable(): bool
     {
@@ -33,9 +32,7 @@ final class TestRuntimeDriver implements RuntimeDriver
         $this->configured = $config;
     }
 
-    public function serve(RequestHandlerInterface $handler): void
-    {
-    }
+    public function serve(RequestHandlerInterface $handler): void {}
 
     public function metrics(): RuntimeResult
     {

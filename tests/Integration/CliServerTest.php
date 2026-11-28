@@ -67,7 +67,7 @@ final class CliServerTest extends TestCase
     protected function setUp(): void
     {
         if (!is_resource(self::$server)) {
-            $this->markTestSkipped('Cannot start the PHP built-in server in this environment.');
+            self::markTestSkipped('Cannot start the PHP built-in server in this environment.');
         }
     }
 
@@ -77,43 +77,43 @@ final class CliServerTest extends TestCase
         // a Location header is sent unless 201/3xx is already set.
         $response = $this->get('/accepted');
 
-        $this->assertSame(202, $response['status']);
-        $this->assertContains('Location: /jobs/1', $response['headers']);
+        self::assertSame(202, $response['status']);
+        self::assertContains('Location: /jobs/1', $response['headers']);
     }
 
     public function testEveryCookieIsEmitted(): void
     {
         $cookies = array_values(array_filter(
             $this->get('/cookies')['headers'],
-            static fn (string $header): bool => str_starts_with($header, 'Set-Cookie:'),
+            static fn(string $header): bool => str_starts_with($header, 'Set-Cookie:'),
         ));
 
-        $this->assertSame(['Set-Cookie: a=1; Path=/', 'Set-Cookie: b=2; Path=/'], $cookies);
+        self::assertSame(['Set-Cookie: a=1; Path=/', 'Set-Cookie: b=2; Path=/'], $cookies);
     }
 
     public function testStrayOutputDoesNotCorruptStatusOrHeaders(): void
     {
         $response = $this->get('/stray');
 
-        $this->assertSame(201, $response['status']);
-        $this->assertContains('X-Kind: clean', $response['headers']);
-        $this->assertSame('body', $response['body']);
+        self::assertSame(201, $response['status']);
+        self::assertContains('X-Kind: clean', $response['headers']);
+        self::assertSame('body', $response['body']);
     }
 
     public function testLargeBodyIsStreamedIntact(): void
     {
         $response = $this->get('/large');
 
-        $this->assertSame(200, $response['status']);
-        $this->assertSame(md5(str_repeat('0123456789abcdef', 65536)), md5($response['body']));
+        self::assertSame(200, $response['status']);
+        self::assertSame(md5(str_repeat('0123456789abcdef', 65536)), md5($response['body']));
     }
 
     public function testFailureAnswersGeneric500WithoutDetails(): void
     {
         $response = $this->get('/boom');
 
-        $this->assertSame(500, $response['status']);
-        $this->assertSame('{"error":"Internal Server Error"}', $response['body']);
+        self::assertSame(500, $response['status']);
+        self::assertSame('{"error":"Internal Server Error"}', $response['body']);
     }
 
     /**

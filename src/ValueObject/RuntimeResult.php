@@ -25,8 +25,7 @@ final readonly class RuntimeResult
         public float $uptimeSeconds,
         public int $memoryPeakBytes,
         public float $avgRequestMs,
-    ) {
-    }
+    ) {}
 
     public function totalRequests(): int
     {

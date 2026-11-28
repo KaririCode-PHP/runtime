@@ -51,6 +51,7 @@ final class FrankenPhpDriver implements RuntimeDriver
         $this->config = new WorkerConfig(DriverType::FrankenPhp);
     }
 
+    #[\Override]
     public static function isAvailable(): bool
     {
         return function_exists('frankenphp_handle_request')
@@ -58,11 +59,13 @@ final class FrankenPhpDriver implements RuntimeDriver
             && HttpMessageFactory::canCreateServerRequests();
     }
 
+    #[\Override]
     public function configure(WorkerConfig $config): void
     {
         $this->config = $config;
     }
 
+    #[\Override]
     public function serve(RequestHandlerInterface $handler): void
     {
         if (!function_exists('frankenphp_handle_request')) {
@@ -100,6 +103,7 @@ final class FrankenPhpDriver implements RuntimeDriver
         $this->lifecycle->emit(WorkerEvent::Stopping);
     }
 
+    #[\Override]
     public function metrics(): RuntimeResult
     {
         return $this->cycle->metrics(DriverType::FrankenPhp);

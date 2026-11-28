@@ -40,23 +40,23 @@ final class PhpFpmDriverTest extends TestCase
         // Regression: v4.0.4 reported one handled request before any request.
         $metrics = $this->driver->metrics();
 
-        $this->assertSame(DriverType::PhpFpm, $metrics->driver);
-        $this->assertSame(0, $metrics->requestsHandled);
-        $this->assertSame(0, $metrics->requestsFailed);
+        self::assertSame(DriverType::PhpFpm, $metrics->driver);
+        self::assertSame(0, $metrics->requestsHandled);
+        self::assertSame(0, $metrics->requestsFailed);
     }
 
     public function testServesExactlyOneRequest(): void
     {
-        $handler = new CallbackHandler(static fn () => new Response(200, [], 'hello'));
+        $handler = new CallbackHandler(static fn() => new Response(200, [], 'hello'));
 
         ob_start();
         $this->driver->serve($handler);
         $output = (string) ob_get_clean();
 
-        $this->assertSame('hello', $output);
-        $this->assertCount(1, $handler->received);
-        $this->assertSame(1, $this->driver->metrics()->requestsHandled);
-        $this->assertSame(
+        self::assertSame('hello', $output);
+        self::assertCount(1, $handler->received);
+        self::assertSame(1, $this->driver->metrics()->requestsHandled);
+        self::assertSame(
             [WorkerEvent::Started, WorkerEvent::RequestBegin, WorkerEvent::RequestEnd, WorkerEvent::Stopping],
             $this->hook->events,
         );
@@ -64,20 +64,20 @@ final class PhpFpmDriverTest extends TestCase
 
     public function testFailureAnswersGeneric500AndLogsTheException(): void
     {
-        $handler = new CallbackHandler(static fn () => throw new LogicException('SELECT * FROM secrets'));
+        $handler = new CallbackHandler(static fn() => throw new LogicException('SELECT * FROM secrets'));
 
         ob_start();
         $this->driver->serve($handler);
         $output = (string) ob_get_clean();
 
-        $this->assertSame('{"error":"Internal Server Error"}', $output);
-        $this->assertStringNotContainsString('secrets', $output);
-        $this->assertSame(1, $this->driver->metrics()->requestsFailed);
-        $this->assertCount(1, $this->logger->recordsAt(LogLevel::ERROR));
+        self::assertSame('{"error":"Internal Server Error"}', $output);
+        self::assertStringNotContainsString('secrets', $output);
+        self::assertSame(1, $this->driver->metrics()->requestsFailed);
+        self::assertCount(1, $this->logger->recordsAt(LogLevel::ERROR));
     }
 
     public function testAvailableWhenPsr7PackagesAreInstalled(): void
     {
-        $this->assertTrue(PhpFpmDriver::isAvailable());
+        self::assertTrue(PhpFpmDriver::isAvailable());
     }
 }

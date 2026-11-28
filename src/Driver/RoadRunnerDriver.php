@@ -58,6 +58,7 @@ final class RoadRunnerDriver implements RuntimeDriver
         $this->config = new WorkerConfig(DriverType::RoadRunner);
     }
 
+    #[\Override]
     public static function isAvailable(): bool
     {
         return new Environment()->get('RR_MODE') === 'http'
@@ -65,11 +66,13 @@ final class RoadRunnerDriver implements RuntimeDriver
             && HttpMessageFactory::isAvailable();
     }
 
+    #[\Override]
     public function configure(WorkerConfig $config): void
     {
         $this->config = $config;
     }
 
+    #[\Override]
     public function serve(RequestHandlerInterface $handler): void
     {
         $worker = $this->worker ?? $this->connect();
@@ -118,6 +121,7 @@ final class RoadRunnerDriver implements RuntimeDriver
         $this->lifecycle->emit(WorkerEvent::Stopping);
     }
 
+    #[\Override]
     public function metrics(): RuntimeResult
     {
         return $this->cycle->metrics(DriverType::RoadRunner);

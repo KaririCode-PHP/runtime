@@ -52,9 +52,9 @@ final class RuntimeServiceProvider implements ServiceProvider
     public function bindings(): array
     {
         return [
-            WorkerConfig::class => static fn (): WorkerConfig => WorkerConfig::fromEnvironment(),
-            RequestSandbox::class => static fn (): RequestSandbox => new RequestSandbox(),
-            Runtime::class => static fn (ContainerInterface $container): Runtime => (new RuntimeFactory())($container),
+            WorkerConfig::class => static fn(): WorkerConfig => WorkerConfig::fromEnvironment(),
+            RequestSandbox::class => static fn(): RequestSandbox => new RequestSandbox(),
+            Runtime::class => static fn(ContainerInterface $container): Runtime => (new RuntimeFactory())($container),
         ];
     }
 }

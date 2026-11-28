@@ -26,8 +26,8 @@ final class RuntimeFactoryTest extends TestCase
 
         $runtime = (new RuntimeFactory())($container);
 
-        $this->assertSame($sandbox, $runtime->sandbox);
-        $this->assertSame(DriverType::PhpFpm, $runtime->metrics()->driver);
+        self::assertSame($sandbox, $runtime->sandbox);
+        self::assertSame(DriverType::PhpFpm, $runtime->metrics()->driver);
     }
 
     public function testFallsBackWhenOptionalEntriesAreAbsent(): void
@@ -37,7 +37,7 @@ final class RuntimeFactoryTest extends TestCase
 
         $runtime = (new RuntimeFactory())($container);
 
-        $this->assertSame([], $runtime->sandbox->serviceIds);
+        self::assertSame([], $runtime->sandbox->serviceIds);
     }
 
     public function testRejectsEntriesOfTheWrongType(): void

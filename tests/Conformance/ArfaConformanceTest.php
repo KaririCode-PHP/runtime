@@ -31,7 +31,7 @@ final class ArfaConformanceTest extends TestCase
     public function testEverySourceFileDeclaresStrictTypes(): void
     {
         foreach (self::sourceFiles() as $file) {
-            $this->assertStringContainsString('declare(strict_types=1);', self::read($file), $file);
+            self::assertStringContainsString('declare(strict_types=1);', self::read($file), $file);
         }
     }
 
@@ -40,8 +40,8 @@ final class ArfaConformanceTest extends TestCase
     public function testOneTypePerFileAtItsPsr4Path(): void
     {
         foreach (self::sourceFiles() as $file) {
-            $this->assertSame(1, self::countDeclaredTypes($file), "{$file} must declare exactly one type");
-            $this->assertTrue(self::typeExists(self::classNameOf($file)), "{$file} does not match its PSR-4 name");
+            self::assertSame(1, self::countDeclaredTypes($file), "{$file} must declare exactly one type");
+            self::assertTrue(self::typeExists(self::classNameOf($file)), "{$file} does not match its PSR-4 name");
         }
     }
 
@@ -55,7 +55,7 @@ final class ArfaConformanceTest extends TestCase
 
             foreach ($directories as $entry) {
                 if ($entry instanceof SplFileInfo && $entry->isDir()) {
-                    $this->assertMatchesRegularExpression('/^[A-Z][A-Za-z0-9]*$/', $entry->getFilename(), $entry->getPathname());
+                    self::assertMatchesRegularExpression('/^[A-Z][A-Za-z0-9]*$/', $entry->getFilename(), $entry->getPathname());
                 }
             }
         }
@@ -67,7 +67,7 @@ final class ArfaConformanceTest extends TestCase
     {
         foreach (self::reflectedTypes() as $type) {
             if (!$type->isInterface() && !$type->isEnum() && !$type->isAbstract()) {
-                $this->assertTrue($type->isFinal(), "{$type->getName()} must be final");
+                self::assertTrue($type->isFinal(), "{$type->getName()} must be final");
             }
         }
     }
@@ -81,7 +81,7 @@ final class ArfaConformanceTest extends TestCase
                 || str_ends_with($type->getName(), '\\SandboxSnapshot');
 
             if ($isValueObject) {
-                $this->assertTrue($type->isReadOnly(), "{$type->getName()} must be a readonly class");
+                self::assertTrue($type->isReadOnly(), "{$type->getName()} must be a readonly class");
             }
         }
     }
@@ -92,7 +92,7 @@ final class ArfaConformanceTest extends TestCase
     {
         foreach (self::reflectedTypes() as $type) {
             foreach (['toArray', 'fromArray', 'jsonSerialize'] as $forbidden) {
-                $this->assertFalse($type->hasMethod($forbidden), "{$type->getName()}::{$forbidden}() is forbidden (E-001)");
+                self::assertFalse($type->hasMethod($forbidden), "{$type->getName()}::{$forbidden}() is forbidden (E-001)");
             }
         }
     }
@@ -105,10 +105,10 @@ final class ArfaConformanceTest extends TestCase
             $short = $type->getShortName();
 
             if ($type->isInterface()) {
-                $this->assertStringEndsNotWith('Interface', $short, "{$short}: contracts carry no suffix");
+                self::assertStringEndsNotWith('Interface', $short, "{$short}: contracts carry no suffix");
             }
 
-            $this->assertDoesNotMatchRegularExpression('/(Manager|Helper|Util)s?$/', $short, "{$short}: vague name");
+            self::assertDoesNotMatchRegularExpression('/(Manager|Helper|Util)s?$/', $short, "{$short}: vague name");
         }
     }
 
@@ -119,7 +119,7 @@ final class ArfaConformanceTest extends TestCase
         foreach (self::reflectedTypes() as $type) {
             if ($type->isEnum() && $type->implementsInterface(BackedEnum::class)) {
                 $file = (string) $type->getFileName();
-                $this->assertStringContainsString('E-003', self::read($file), "{$type->getName()} needs an E-003 note");
+                self::assertStringContainsString('E-003', self::read($file), "{$type->getName()} needs an E-003 note");
             }
         }
     }
@@ -134,7 +134,7 @@ final class ArfaConformanceTest extends TestCase
 
                 if (preg_match('/^\/\/ ─/u', $content) === 1) {
                     $width = mb_strlen(rtrim($content));
-                    $this->assertSame(self::MARKER_WIDTH, $width, sprintf('%s:%d', $file, $number + 1));
+                    self::assertSame(self::MARKER_WIDTH, $width, sprintf('%s:%d', $file, $number + 1));
                 }
             }
         }
@@ -146,16 +146,16 @@ final class ArfaConformanceTest extends TestCase
     {
         $reflection = new ReflectionClass(RuntimeException::class);
         $factories = $reflection->getMethods(ReflectionMethod::IS_STATIC);
-        $this->assertNotEmpty($factories);
+        self::assertNotEmpty($factories);
 
         foreach ($factories as $factory) {
             $exception = $factory->invokeArgs(null, self::syntheticArguments($factory));
-            $this->assertInstanceOf(RuntimeException::class, $exception);
+            self::assertInstanceOf(RuntimeException::class, $exception);
 
             $code = $exception->getCode();
-            $this->assertGreaterThanOrEqual(9100, $code, $factory->getName());
-            $this->assertLessThanOrEqual(9199, $code, $factory->getName());
-            $this->assertStringStartsWith("RT-{$code}: ", $exception->getMessage(), $factory->getName());
+            self::assertGreaterThanOrEqual(9100, $code, $factory->getName());
+            self::assertLessThanOrEqual(9199, $code, $factory->getName());
+            self::assertStringStartsWith("RT-{$code}: ", $exception->getMessage(), $factory->getName());
         }
     }
 
@@ -165,15 +165,17 @@ final class ArfaConformanceTest extends TestCase
     {
         $composer = json_decode(self::read(self::path('composer.json')), true, flags: JSON_THROW_ON_ERROR);
         $extra = is_array($composer) ? ($composer['extra'] ?? null) : null;
-        $arfa = is_array($extra) ? ($extra['arfa'] ?? null) : null;
+        $kariricode = is_array($extra) ? ($extra['kariricode'] ?? null) : null;
 
-        if (!is_array($arfa)) {
-            self::fail('composer.json must declare extra.arfa');
+        if (!is_array($kariricode)) {
+            self::fail('composer.json must declare extra.kariricode (Spec V4.3.3 §29.3 G4, E-044)');
         }
 
-        $this->assertSame('1.3', $arfa['version'] ?? null);
-        $this->assertContains($arfa['level'] ?? null, [1, 2], 'ARFA 1.3 defines levels 1 and 2 only (E-009)');
-        $this->assertSame('RT-9100-9199', $arfa['error-codes'] ?? null);
+        $arfa = $kariricode['arfa'] ?? null;
+        self::assertIsArray($arfa);
+        self::assertSame('1.3', $arfa['version'] ?? null);
+        self::assertContains($arfa['level'] ?? null, [1, 2], 'ARFA 1.3 defines levels 1 and 2 only (E-009)');
+        self::assertSame('4.3.3', $kariricode['spec'] ?? null);
     }
 
     // ── Rule 11 ──────────────────────────────────────────────────────────
@@ -181,7 +183,7 @@ final class ArfaConformanceTest extends TestCase
     public function testNoStaticMutableState(): void
     {
         foreach (self::reflectedTypes() as $type) {
-            $this->assertSame([], $type->getProperties(ReflectionProperty::IS_STATIC), "{$type->getName()} holds static state");
+            self::assertSame([], $type->getProperties(ReflectionProperty::IS_STATIC), "{$type->getName()} holds static state");
         }
     }
 
@@ -195,7 +197,7 @@ final class ArfaConformanceTest extends TestCase
                     continue; // inherited from PHP (e.g. Exception::getMessage)
                 }
 
-                $this->assertDoesNotMatchRegularExpression(
+                self::assertDoesNotMatchRegularExpression(
                     '/^(get|set)[A-Z]/',
                     $method->getName(),
                     "{$type->getName()}::{$method->getName()}() — use asymmetric visibility or a get hook",

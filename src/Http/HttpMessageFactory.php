@@ -118,16 +118,10 @@ final class HttpMessageFactory
         array $files,
         string $body,
     ): ServerRequestInterface {
-        $serverParams = [];
-
-        foreach ($server as $key => $value) {
-            $serverParams[strtoupper((string) $key)] = $value;
-        }
-
-        foreach ($headers as $name => $value) {
-            $key = strtoupper(str_replace('-', '_', (string) $name));
-            $serverParams[in_array($key, ['CONTENT_TYPE', 'CONTENT_LENGTH'], true) ? $key : 'HTTP_' . $key] = $value;
-        }
+        // Header-derived keys win over Swoole's own, as later writes to
+        // $_SERVER would.
+        $serverParams = array_combine(array_map(self::serverKey(...), array_keys($headers)), $headers)
+            + array_change_key_case($server, CASE_UPPER);
 
         return $this->requestCreator()->fromArrays(
             $serverParams,
@@ -138,6 +132,14 @@ final class HttpMessageFactory
             $files,
             $body,
         );
+    }
+
+    /** "content-type" → CONTENT_TYPE, "x-forwarded-for" → HTTP_X_FORWARDED_FOR. */
+    private static function serverKey(int|string $header): string
+    {
+        $key = strtoupper(str_replace('-', '_', (string) $header));
+
+        return in_array($key, ['CONTENT_TYPE', 'CONTENT_LENGTH'], true) ? $key : 'HTTP_' . $key;
     }
 
     // ── Responses ────────────────────────────────────────────────────────

@@ -11,20 +11,20 @@ final class WorkerEventTest extends TestCase
 {
     public function testTerminalEventsAreNotContinuations(): void
     {
-        $this->assertFalse(WorkerEvent::Stopping->isContinuation());
-        $this->assertFalse(WorkerEvent::MemoryLimitExceeded->isContinuation());
+        self::assertFalse(WorkerEvent::Stopping->isContinuation());
+        self::assertFalse(WorkerEvent::MemoryLimitExceeded->isContinuation());
     }
 
     public function testRequestEventsAreContinuations(): void
     {
         foreach ([WorkerEvent::Started, WorkerEvent::RequestBegin, WorkerEvent::RequestEnd, WorkerEvent::RequestFailed] as $event) {
-            $this->assertTrue($event->isContinuation(), $event->name);
+            self::assertTrue($event->isContinuation(), $event->name);
         }
     }
 
     public function testValuesAreStableObservabilityLabels(): void
     {
-        $this->assertSame('worker.request_failed', WorkerEvent::RequestFailed->value);
-        $this->assertSame('worker.memory_limit_exceeded', WorkerEvent::MemoryLimitExceeded->value);
+        self::assertSame('worker.request_failed', WorkerEvent::RequestFailed->value);
+        self::assertSame('worker.memory_limit_exceeded', WorkerEvent::MemoryLimitExceeded->value);
     }
 }

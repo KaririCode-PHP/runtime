@@ -1,12 +1,7 @@
 /vendor/
-composer.lock
-
-# Tooling caches
+/.kcode/
+/build/
 /.phpunit.cache/
-.phpunit.result.cache
+/.phpstan.cache/
 /.php-cs-fixer.cache
-
-# IDE
-/.idea/
-/.vscode/
-*.swp
+/sbom.cdx.json

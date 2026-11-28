@@ -19,6 +19,6 @@ final class RecordingHook implements WorkerLifecycleHook
 
     public function count(WorkerEvent $event): int
     {
-        return count(array_filter($this->events, static fn (WorkerEvent $e): bool => $e === $event));
+        return count(array_filter($this->events, static fn(WorkerEvent $e): bool => $e === $event));
     }
 }

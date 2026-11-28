@@ -15,7 +15,8 @@
     ],
     "authors": [
         {
-            "name": "Walmir Silva"
+            "name": "Walmir Silva",
+            "email": "walmir.silva@kariricode.org"
         }
     ],
     "require": {
@@ -27,11 +28,8 @@
         "psr/log": "^3.0"
     },
     "require-dev": {
-        "friendsofphp/php-cs-fixer": "^3.64",
         "nyholm/psr7": "^1.8",
         "nyholm/psr7-server": "^1.1",
-        "phpstan/phpstan": "^2.1",
-        "phpunit/phpunit": "^11.5",
         "spiral/roadrunner-http": "^3.5",
         "spiral/roadrunner-worker": "^3.6",
         "swoole/ide-helper": "^6.0"
@@ -53,30 +51,59 @@
             "KaririCode\\Runtime\\Tests\\": "tests/"
         }
     },
-    "scripts": {
-        "test": "phpunit --testsuite Unit",
-        "test-conformance": "phpunit --testsuite Conformance",
-        "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
-        "cs-check": "php-cs-fixer fix --dry-run --diff",
-        "cs-fix": "php-cs-fixer fix",
-        "quality": [
-            "@cs-check",
-            "@phpstan",
-            "@test",
-            "@test-integration",
-            "@test-conformance"
-        ],
-        "test-integration": "phpunit --testsuite Integration"
-    },
-    "extra": {
-        "arfa": {
-            "version": "1.3",
-            "level": 1,
-            "error-codes": "RT-9100-9199"
-        }
-    },
+    "minimum-stability": "stable",
+    "prefer-stable": true,
     "config": {
         "sort-packages": true
     },
-    "minimum-stability": "stable"
+    "scripts": {
+        "test": "kcode test",
+        "test-unit": "kcode test --testsuite=unit,integration",
+        "test-conformance": "kcode test --testsuite=conformance",
+        "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",
+        "psalm": "kcode run psalm --no-cache --show-info=false",
+        "complexity": "@php tools/complexity.php",
+        "mutation": [
+            "Composer\\Config::disableProcessTimeout",
+            "kcode run infection --threads=max --no-progress --show-mutations=0"
+        ],
+        "security": [
+            "@composer validate --strict",
+            "@composer audit --locked",
+            "@composer audit --locked --working-dir=.kcode",
+            "@php tools/secret-scan.php",
+            "@php tools/secret-scan.php --self-test"
+        ],
+        "sbom": "@php tools/sbom.php sbom.cdx.json",
+        "cs-check": "kcode cs:fix --check",
+        "cs-fix": "kcode cs:fix",
+        "check": [
+            "@cs-check",
+            "@phpstan",
+            "@psalm",
+            "@complexity",
+            "@test",
+            "@mutation"
+        ]
+    },
+    "extra": {
+        "kariricode": {
+            "arfa": {
+                "version": "1.3",
+                "level": 1
+            },
+            "asvs": {
+                "version": "5.0",
+                "level": 2
+            },
+            "spec": "4.3.3"
+        },
+        "branch-alias": {
+            "dev-main": "4.x-dev"
+        }
+    },
+    "support": {
+        "issues": "https://github.com/KaririCode-PHP/runtime/issues",
+        "source": "https://github.com/KaririCode-PHP/runtime"
+    }
 }

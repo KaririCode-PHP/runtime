@@ -18,8 +18,7 @@ final class StatefulService implements Sandboxable
     public function __construct(
         public array $state = [],
         private readonly bool $failOnRestore = false,
-    ) {
-    }
+    ) {}
 
     public function snapshot(): SandboxSnapshot
     {

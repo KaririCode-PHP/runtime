@@ -23,8 +23,7 @@ final readonly class SandboxSnapshot
         public string $serviceId,
         public array $state,
         public DateTimeImmutable $capturedAt,
-    ) {
-    }
+    ) {}
 
     /**
      * @param array<string, mixed> $state

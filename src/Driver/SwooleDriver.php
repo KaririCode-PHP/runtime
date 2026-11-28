@@ -58,17 +58,20 @@ final class SwooleDriver implements RuntimeDriver
         $this->config = new WorkerConfig(DriverType::Swoole);
     }
 
+    #[\Override]
     public static function isAvailable(): bool
     {
         return (extension_loaded('swoole') || extension_loaded('openswoole'))
             && HttpMessageFactory::canCreateServerRequests();
     }
 
+    #[\Override]
     public function configure(WorkerConfig $config): void
     {
         $this->config = $config;
     }
 
+    #[\Override]
     public function serve(RequestHandlerInterface $handler): void
     {
         $address = ListenAddress::fromString($this->config->listen);
@@ -113,6 +116,7 @@ final class SwooleDriver implements RuntimeDriver
         $server->start();
     }
 
+    #[\Override]
     public function metrics(): RuntimeResult
     {
         return $this->cycle->metrics(DriverType::Swoole);
@@ -120,8 +124,6 @@ final class SwooleDriver implements RuntimeDriver
 
     private function toServerRequest(Request $request): ServerRequestInterface
     {
-        $body = $request->rawContent();
-
         return $this->messageFactory->fromSwoole(
             server: self::arrayOrEmpty($request->server),
             headers: self::arrayOrEmpty($request->header),
@@ -129,7 +131,7 @@ final class SwooleDriver implements RuntimeDriver
             query: self::arrayOrEmpty($request->get),
             parsedBody: is_array($request->post) ? $request->post : null,
             files: self::arrayOrEmpty($request->files),
-            body: is_string($body) ? $body : '',
+            body: self::stringOrEmpty($request->rawContent()),
         );
     }
 
@@ -160,5 +162,11 @@ final class SwooleDriver implements RuntimeDriver
     private static function arrayOrEmpty(mixed $value): array
     {
         return is_array($value) ? $value : [];
+    }
+
+    /** rawContent() returns false when Swoole fails to read the body. */
+    private static function stringOrEmpty(mixed $value): string
+    {
+        return is_string($value) ? $value : '';
     }
 }

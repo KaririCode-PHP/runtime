@@ -27,8 +27,7 @@ final readonly class ListenAddress
         public string $host,
         public int $port,
         public bool $isIpv6,
-    ) {
-    }
+    ) {}
 
     /**
      * @throws InvalidArgumentException when the host is empty or the port is not in 1–65535

@@ -26,15 +26,15 @@ final class WorkerLifecycleTest extends TestCase
 
         $lifecycle->emit(WorkerEvent::Started);
 
-        $this->assertSame([WorkerEvent::Started], $first->events);
-        $this->assertSame([WorkerEvent::Started], $second->events);
+        self::assertSame([WorkerEvent::Started], $first->events);
+        self::assertSame([WorkerEvent::Started], $second->events);
     }
 
     public function testFailingHookIsLoggedAndDoesNotStopOthers(): void
     {
         $logger = new RecordingLogger();
         $lifecycle = new WorkerLifecycle($logger);
-        $lifecycle->addHook(new class () implements WorkerLifecycleHook {
+        $lifecycle->addHook(new class implements WorkerLifecycleHook {
             public function onWorkerEvent(WorkerEvent $event): void
             {
                 throw new LogicException('hook broke');
@@ -45,10 +45,10 @@ final class WorkerLifecycleTest extends TestCase
 
         $lifecycle->emit(WorkerEvent::RequestBegin);
 
-        $this->assertSame([WorkerEvent::RequestBegin], $survivor->events);
+        self::assertSame([WorkerEvent::RequestBegin], $survivor->events);
         $errors = $logger->recordsAt(LogLevel::ERROR);
-        $this->assertCount(1, $errors);
-        $this->assertInstanceOf(LogicException::class, $errors[0]['context']['exception']);
+        self::assertCount(1, $errors);
+        self::assertInstanceOf(LogicException::class, $errors[0]['context']['exception']);
     }
 
     public function testRequestFailedLogsTheExceptionUnderThePsr3Key(): void
@@ -63,9 +63,9 @@ final class WorkerLifecycleTest extends TestCase
         $lifecycle->requestFailed($exception);
 
         $errors = $logger->recordsAt(LogLevel::ERROR);
-        $this->assertCount(1, $errors);
-        $this->assertSame($exception, $errors[0]['context']['exception']);
-        $this->assertSame([WorkerEvent::RequestFailed], $hook->events);
+        self::assertCount(1, $errors);
+        self::assertSame($exception, $errors[0]['context']['exception']);
+        self::assertSame([WorkerEvent::RequestFailed], $hook->events);
     }
 
     public function testMemoryRecycleEmitsMemoryLimitExceeded(): void
@@ -78,8 +78,8 @@ final class WorkerLifecycleTest extends TestCase
         $lifecycle->recycling(RecycleReason::MemoryLimit);
         $lifecycle->recycling(RecycleReason::MaxRequests);
 
-        $this->assertSame([WorkerEvent::MemoryLimitExceeded], $hook->events);
-        $this->assertCount(2, $logger->recordsAt(LogLevel::INFO));
+        self::assertSame([WorkerEvent::MemoryLimitExceeded], $hook->events);
+        self::assertCount(2, $logger->recordsAt(LogLevel::INFO));
     }
 
     public function testUptimeIsMonotonic(): void
@@ -87,6 +87,6 @@ final class WorkerLifecycleTest extends TestCase
         $lifecycle = new WorkerLifecycle();
         $first = $lifecycle->uptimeSeconds();
 
-        $this->assertGreaterThanOrEqual($first, $lifecycle->uptimeSeconds());
+        self::assertGreaterThanOrEqual($first, $lifecycle->uptimeSeconds());
     }
 }

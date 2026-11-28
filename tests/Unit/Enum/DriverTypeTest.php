@@ -13,7 +13,7 @@ final class DriverTypeTest extends TestCase
 {
     public function testExplicitDriverIsCaseInsensitiveAndTrimmed(): void
     {
-        $this->assertSame(
+        self::assertSame(
             DriverType::FrankenPhp,
             DriverType::fromEnvironment(new Environment(['KARIRICODE_RUNTIME_DRIVER' => ' FrankenPHP '])),
         );
@@ -29,7 +29,7 @@ final class DriverTypeTest extends TestCase
 
     public function testBlankDriverFallsBackToDetection(): void
     {
-        $this->assertSame(
+        self::assertSame(
             DriverType::PhpFpm,
             DriverType::fromEnvironment(new Environment(['KARIRICODE_RUNTIME_DRIVER' => ''])),
         );
@@ -39,10 +39,10 @@ final class DriverTypeTest extends TestCase
     {
         // The test bootstrap defines frankenphp_handle_request(), exactly as
         // FrankenPHP classic mode does. Without the marker it is not a worker.
-        $this->assertTrue(function_exists('frankenphp_handle_request'));
+        self::assertTrue(function_exists('frankenphp_handle_request'));
 
-        $this->assertSame(DriverType::PhpFpm, DriverType::autoDetect(new Environment([])));
-        $this->assertSame(
+        self::assertSame(DriverType::PhpFpm, DriverType::autoDetect(new Environment([])));
+        self::assertSame(
             DriverType::FrankenPhp,
             DriverType::autoDetect(new Environment(['FRANKENPHP_WORKER' => '1'])),
         );
@@ -50,7 +50,7 @@ final class DriverTypeTest extends TestCase
 
     public function testRoadRunnerIsDetectedOnlyForHttpWorkers(): void
     {
-        $this->assertSame(DriverType::RoadRunner, DriverType::autoDetect(new Environment(['RR_MODE' => 'http'])));
+        self::assertSame(DriverType::RoadRunner, DriverType::autoDetect(new Environment(['RR_MODE' => 'http'])));
     }
 
     public function testNonHttpRoadRunnerWorkerIsRejected(): void
@@ -64,15 +64,15 @@ final class DriverTypeTest extends TestCase
     public function testSwooleIsNeverAutoDetected(): void
     {
         foreach ([[], ['FRANKENPHP_WORKER' => '0']] as $variables) {
-            $this->assertNotSame(DriverType::Swoole, DriverType::autoDetect(new Environment($variables)));
+            self::assertNotSame(DriverType::Swoole, DriverType::autoDetect(new Environment($variables)));
         }
     }
 
     public function testOnlyPhpFpmIsNotPersistent(): void
     {
-        $this->assertFalse(DriverType::PhpFpm->isPersistent());
-        $this->assertTrue(DriverType::FrankenPhp->isPersistent());
-        $this->assertTrue(DriverType::RoadRunner->isPersistent());
-        $this->assertTrue(DriverType::Swoole->isPersistent());
+        self::assertFalse(DriverType::PhpFpm->isPersistent());
+        self::assertTrue(DriverType::FrankenPhp->isPersistent());
+        self::assertTrue(DriverType::RoadRunner->isPersistent());
+        self::assertTrue(DriverType::Swoole->isPersistent());
     }
 }

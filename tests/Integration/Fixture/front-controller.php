@@ -15,7 +15,7 @@ use Psr\Http\Message\ServerRequestInterface;
 
 require dirname(__DIR__, 3) . '/vendor/autoload.php';
 
-$handler = new CallbackHandler(static fn (ServerRequestInterface $request): ResponseInterface => match ($request->getUri()->getPath()) {
+$handler = new CallbackHandler(static fn(ServerRequestInterface $request): ResponseInterface => match ($request->getUri()->getPath()) {
     '/accepted' => new Response(202, ['Location' => '/jobs/1'], 'queued'),
     '/cookies' => new Response(200, ['Set-Cookie' => ['a=1; Path=/', 'b=2; Path=/']], 'two cookies'),
     '/stray' => (static function (): ResponseInterface {

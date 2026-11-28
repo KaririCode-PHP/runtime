@@ -29,8 +29,7 @@ final class FakePsr7Worker implements PSR7WorkerInterface
     public function __construct(
         private array $script,
         private readonly WorkerInterface $worker,
-    ) {
-    }
+    ) {}
 
     public function waitRequest(): ?ServerRequestInterface
     {

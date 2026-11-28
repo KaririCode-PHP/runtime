@@ -87,6 +87,10 @@ final readonly class WorkerConfig
      */
     public static function defaultMemoryLimitMb(string $phpMemoryLimit): int
     {
+        if ($phpMemoryLimit === '') {
+            return 0;
+        }
+
         $bytes = ini_parse_quantity($phpMemoryLimit);
 
         if ($bytes <= 0) {

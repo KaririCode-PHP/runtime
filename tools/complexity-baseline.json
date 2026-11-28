@@ -1,0 +1,5 @@
+{
+    "parameters": {
+        "HttpMessageFactory::fromSwoole": "Server, headers, cookies, query, parsed body, files and body: the seven inputs of Nyholm's ServerRequestCreator::fromArrays(), which it forwards. They arrive as arrays read from Swoole\\Http\\Request, so the factory stays testable without ext-swoole (ADR-007)."
+    }
+}

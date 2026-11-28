@@ -40,17 +40,17 @@ final class HttpMessageFactoryTest extends TestCase
         );
 
         $server = $request->getServerParams();
-        $this->assertSame('POST', $request->getMethod());
-        $this->assertSame('203.0.113.7', $server['REMOTE_ADDR']);
-        $this->assertSame('POST', $server['REQUEST_METHOD']);
-        $this->assertSame('application/json', $server['CONTENT_TYPE']);
-        $this->assertSame('abc', $server['HTTP_X_REQUEST_ID']);
-        $this->assertSame('api.example.com', $request->getUri()->getHost());
-        $this->assertSame('/orders', $request->getUri()->getPath());
-        $this->assertSame('page=2', $request->getUri()->getQuery());
-        $this->assertSame('2', $request->getProtocolVersion());
-        $this->assertSame(['session' => 's1'], $request->getCookieParams());
-        $this->assertSame('{"sku":42}', (string) $request->getBody());
+        self::assertSame('POST', $request->getMethod());
+        self::assertSame('203.0.113.7', $server['REMOTE_ADDR']);
+        self::assertSame('POST', $server['REQUEST_METHOD']);
+        self::assertSame('application/json', $server['CONTENT_TYPE']);
+        self::assertSame('abc', $server['HTTP_X_REQUEST_ID']);
+        self::assertSame('api.example.com', $request->getUri()->getHost());
+        self::assertSame('/orders', $request->getUri()->getPath());
+        self::assertSame('page=2', $request->getUri()->getQuery());
+        self::assertSame('2', $request->getProtocolVersion());
+        self::assertSame(['session' => 's1'], $request->getCookieParams());
+        self::assertSame('{"sku":42}', (string) $request->getBody());
     }
 
     public function testFailedUploadBecomesAnUploadedFileInsteadOfA500(): void
@@ -67,15 +67,15 @@ final class HttpMessageFactoryTest extends TestCase
         );
 
         $avatar = $request->getUploadedFiles()['avatar'];
-        $this->assertInstanceOf(UploadedFileInterface::class, $avatar);
-        $this->assertSame(UPLOAD_ERR_NO_FILE, $avatar->getError());
+        self::assertInstanceOf(UploadedFileInterface::class, $avatar);
+        self::assertSame(UPLOAD_ERR_NO_FILE, $avatar->getError());
     }
 
     public function testNestedPerFileUploadLayoutIsNormalised(): void
     {
         // Regression: v4.0.4 skipped entries without a top-level tmp_name.
         $tmp = tempnam(sys_get_temp_dir(), 'kc');
-        $this->assertIsString($tmp);
+        self::assertIsString($tmp);
         file_put_contents($tmp, 'pdf-bytes');
 
         try {
@@ -90,10 +90,10 @@ final class HttpMessageFactoryTest extends TestCase
             );
 
             $docs = $request->getUploadedFiles()['docs'];
-            $this->assertIsArray($docs);
-            $this->assertInstanceOf(UploadedFileInterface::class, $docs[0]);
-            $this->assertSame('a.pdf', $docs[0]->getClientFilename());
-            $this->assertSame('pdf-bytes', (string) $docs[0]->getStream());
+            self::assertIsArray($docs);
+            self::assertInstanceOf(UploadedFileInterface::class, $docs[0]);
+            self::assertSame('a.pdf', $docs[0]->getClientFilename());
+            self::assertSame('pdf-bytes', (string) $docs[0]->getStream());
         } finally {
             @unlink($tmp);
         }
@@ -102,11 +102,11 @@ final class HttpMessageFactoryTest extends TestCase
     public function testGenericErrorResponsesDoNotCarryDetails(): void
     {
         $error = $this->factory->serverErrorResponse();
-        $this->assertSame(500, $error->getStatusCode());
-        $this->assertSame('application/json', $error->getHeaderLine('Content-Type'));
-        $this->assertSame('{"error":"Internal Server Error"}', (string) $error->getBody());
+        self::assertSame(500, $error->getStatusCode());
+        self::assertSame('application/json', $error->getHeaderLine('Content-Type'));
+        self::assertSame('{"error":"Internal Server Error"}', (string) $error->getBody());
 
-        $this->assertSame(400, $this->factory->badRequestResponse()->getStatusCode());
+        self::assertSame(400, $this->factory->badRequestResponse()->getStatusCode());
     }
 
     public function testEmitStreamsTheWholeBody(): void
@@ -118,7 +118,7 @@ final class HttpMessageFactoryTest extends TestCase
         $this->factory->emit(new Response(200, ['Content-Type' => 'text/plain'], $body));
         $output = (string) ob_get_clean();
 
-        $this->assertSame($body, $output);
+        self::assertSame($body, $output);
     }
 
     public function testEmitDiscardsOnlyBuffersOpenedByTheApplication(): void
@@ -130,7 +130,7 @@ final class HttpMessageFactoryTest extends TestCase
         echo 'stray debug output';
         $this->factory->emit(new Response(200, [], 'clean body'));
 
-        $this->assertSame('clean body', (string) ob_get_clean());
+        self::assertSame('clean body', (string) ob_get_clean());
     }
 
     public function testEmitServerErrorWritesTheGenericBody(): void
@@ -139,6 +139,6 @@ final class HttpMessageFactoryTest extends TestCase
         $this->factory->fromGlobals();
         $this->factory->emitServerError();
 
-        $this->assertSame('{"error":"Internal Server Error"}', (string) ob_get_clean());
+        self::assertSame('{"error":"Internal Server Error"}', (string) ob_get_clean());
     }
 }

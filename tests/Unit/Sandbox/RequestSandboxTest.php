@@ -21,8 +21,8 @@ final class RequestSandboxTest extends TestCase
         $service->state = ['tenant' => 'acme'];
         $sandbox->after($snapshots);
 
-        $this->assertSame(['tenant' => null], $service->state);
-        $this->assertSame(1, $sandbox->cyclesCompleted);
+        self::assertSame(['tenant' => null], $service->state);
+        self::assertSame(1, $sandbox->cyclesCompleted);
     }
 
     public function testRestoresEveryServiceBeforeReportingFailures(): void
@@ -40,15 +40,15 @@ final class RequestSandboxTest extends TestCase
 
         try {
             $sandbox->after($snapshots);
-            $this->fail('RT-9130 expected');
+            self::fail('RT-9130 expected');
         } catch (RuntimeException $exception) {
-            $this->assertSame(9130, $exception->getCode());
-            $this->assertStringContainsString("'broken'", $exception->getMessage());
-            $this->assertNotNull($exception->getPrevious());
+            self::assertSame(9130, $exception->getCode());
+            self::assertStringContainsString("'broken'", $exception->getMessage());
+            self::assertNotNull($exception->getPrevious());
         }
 
-        $this->assertSame(['user' => null], $healthy->state);
-        $this->assertSame(1, $sandbox->cyclesCompleted);
+        self::assertSame(['user' => null], $healthy->state);
+        self::assertSame(1, $sandbox->cyclesCompleted);
     }
 
     public function testServiceUnregisteredDuringRequestIsSkipped(): void
@@ -61,7 +61,7 @@ final class RequestSandboxTest extends TestCase
         $sandbox->unregister('svc');
         $sandbox->after($snapshots);
 
-        $this->assertSame(0, $service->restores);
+        self::assertSame(0, $service->restores);
     }
 
     public function testServiceIdsIsAComputedView(): void
@@ -71,6 +71,6 @@ final class RequestSandboxTest extends TestCase
         $sandbox->register('b', new StatefulService());
         $sandbox->unregister('a');
 
-        $this->assertSame(['b'], $sandbox->serviceIds);
+        self::assertSame(['b'], $sandbox->serviceIds);
     }
 }

@@ -29,8 +29,7 @@ final readonly class Environment
      */
     public function __construct(
         private ?array $variables = null,
-    ) {
-    }
+    ) {}
 
     public function get(string $name): ?string
     {

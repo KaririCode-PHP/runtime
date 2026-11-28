@@ -19,8 +19,7 @@ final class CallbackHandler implements RequestHandlerInterface
      */
     public function __construct(
         private readonly Closure $respond,
-    ) {
-    }
+    ) {}
 
     public function handle(ServerRequestInterface $request): ResponseInterface
     {

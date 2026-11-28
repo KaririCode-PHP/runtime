@@ -1,0 +1,42 @@
+<?xml version="1.0"?>
+<psalm
+    errorLevel="1"
+    phpVersion="8.4"
+    findUnusedCode="false"
+    findUnusedBaselineEntry="false"
+    ensureOverrideAttribute="true"
+    resolveFromConfigFile="true"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xmlns="https://getpsalm.org/schema/config"
+    xsi:schemaLocation="https://getpsalm.org/schema/config .kcode/vendor/vimeo/psalm/config.xsd"
+>
+    <projectFiles>
+        <directory name="src"/>
+    </projectFiles>
+    <!-- Symbols of the optional runtimes: the Swoole IDE helper (require-dev)
+         and the FrankenPHP function stub. Read for types, never analysed. -->
+    <extraFiles>
+        <directory name="vendor/swoole/ide-helper/src"/>
+    </extraFiles>
+    <stubs>
+        <file name="stubs/frankenphp.php"/>
+        <file name="vendor/swoole/ide-helper/src/swoole/constants.php"/>
+    </stubs>
+    <!-- Two analyser limits, each scoped to one symbol (ADR-007):
+         Psalm's call map keeps the Swoole 4 signature of Response::header(),
+         whose value Swoole 4.6+ also accepts as a list (ide-helper 6:
+         string|array); and Psalm 6 reports a virtual property (get hook
+         only, no backing value) as not set in the constructor. -->
+    <issueHandlers>
+        <InvalidArgument>
+            <errorLevel type="suppress">
+                <referencedFunction name="Swoole\Http\Response::header"/>
+            </errorLevel>
+        </InvalidArgument>
+        <PropertyNotSetInConstructor>
+            <errorLevel type="suppress">
+                <referencedProperty name="KaririCode\Runtime\Lifecycle\RequestCycle::$requestsServed"/>
+            </errorLevel>
+        </PropertyNotSetInConstructor>
+    </issueHandlers>
+</psalm>

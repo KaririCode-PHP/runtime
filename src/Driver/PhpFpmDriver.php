@@ -37,15 +37,16 @@ final class PhpFpmDriver implements RuntimeDriver
         $this->cycle = new RequestCycle($sandbox, $lifecycle);
     }
 
+    #[\Override]
     public static function isAvailable(): bool
     {
         return HttpMessageFactory::canCreateServerRequests();
     }
 
-    public function configure(WorkerConfig $config): void
-    {
-    }
+    #[\Override]
+    public function configure(WorkerConfig $config): void {}
 
+    #[\Override]
     public function serve(RequestHandlerInterface $handler): void
     {
         $this->lifecycle->emit(WorkerEvent::Started);
@@ -60,6 +61,7 @@ final class PhpFpmDriver implements RuntimeDriver
         $this->lifecycle->emit(WorkerEvent::Stopping);
     }
 
+    #[\Override]
     public function metrics(): RuntimeResult
     {
         return $this->cycle->metrics(DriverType::PhpFpm);

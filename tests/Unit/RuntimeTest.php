@@ -22,8 +22,8 @@ final class RuntimeTest extends TestCase
         $runtime = Runtime::boot(new WorkerConfig(DriverType::PhpFpm));
 
         $metrics = $runtime->metrics();
-        $this->assertSame(DriverType::PhpFpm, $metrics->driver);
-        $this->assertSame(0, $metrics->totalRequests());
+        self::assertSame(DriverType::PhpFpm, $metrics->driver);
+        self::assertSame(0, $metrics->totalRequests());
     }
 
     public function testExposesTheSandboxItWasGiven(): void
@@ -32,7 +32,7 @@ final class RuntimeTest extends TestCase
 
         $runtime = Runtime::boot(new WorkerConfig(DriverType::PhpFpm), sandbox: $sandbox);
 
-        $this->assertSame($sandbox, $runtime->sandbox);
+        self::assertSame($sandbox, $runtime->sandbox);
     }
 
     public function testDriverFactoryReceivesTheSharedSandboxAndLifecycle(): void
@@ -49,14 +49,14 @@ final class RuntimeTest extends TestCase
             },
         );
 
-        $this->assertInstanceOf(TestRuntimeDriver::class, $driver);
-        $this->assertSame($sandbox, $driver->sandbox);
-        $this->assertSame($config, $driver->configured, 'configure() runs once with the boot config');
+        self::assertInstanceOf(TestRuntimeDriver::class, $driver);
+        self::assertSame($sandbox, $driver->sandbox);
+        self::assertSame($config, $driver->configured, 'configure() runs once with the boot config');
 
         $hook = new RecordingHook();
-        $this->assertSame($runtime, $runtime->addLifecycleHook($hook));
+        self::assertSame($runtime, $runtime->addLifecycleHook($hook));
         $driver->lifecycle->emit(WorkerEvent::Started);
-        $this->assertSame([WorkerEvent::Started], $hook->events);
+        self::assertSame([WorkerEvent::Started], $hook->events);
     }
 
     public function testUnavailableExplicitDriverFailsInsteadOfFallingBack(): void

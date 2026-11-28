@@ -20,7 +20,7 @@ final class RuntimeServiceProviderTest extends TestCase
 
         new RuntimeServiceProvider()->register($container);
 
-        $this->assertSame(
+        self::assertSame(
             [WorkerConfig::class => true, RequestSandbox::class => true, Runtime::class => true],
             $container->singletons,
         );
@@ -35,7 +35,7 @@ final class RuntimeServiceProviderTest extends TestCase
         $runtime = $container->get(Runtime::class);
         $sandbox = $container->get(RequestSandbox::class);
 
-        $this->assertInstanceOf(Runtime::class, $runtime);
-        $this->assertSame($sandbox, $runtime->sandbox);
+        self::assertInstanceOf(Runtime::class, $runtime);
+        self::assertSame($sandbox, $runtime->sandbox);
     }
 }

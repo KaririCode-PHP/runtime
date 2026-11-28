@@ -91,7 +91,7 @@ final class RequestCycle
             requestsFailed: $this->requestsFailed,
             uptimeSeconds: (hrtime(true) - $this->startNs) / 1_000_000_000,
             memoryPeakBytes: memory_get_peak_usage(true),
-            avgRequestMs: $served > 0 ? $this->busyNs / $served / 1_000_000 : 0.0,
+            avgRequestMs: $served > 0 ? $this->busyNs / ($served * 1_000_000) : 0.0,
         );
     }
 

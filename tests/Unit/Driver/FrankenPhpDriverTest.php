@@ -39,12 +39,12 @@ final class FrankenPhpDriverTest extends TestCase
         FrankenPhpSimulator::reset(pendingRequests: 10);
         $this->driver->configure(new WorkerConfig(DriverType::FrankenPhp, maxRequests: 3));
 
-        $output = $this->serve(new CallbackHandler(static fn () => new Response(200, [], 'ok')));
+        $output = $this->serve(new CallbackHandler(static fn() => new Response(200, [], 'ok')));
 
-        $this->assertSame(3, FrankenPhpSimulator::$requestsDelivered);
-        $this->assertSame('okokok', $output);
-        $this->assertSame(3, $this->driver->metrics()->requestsHandled);
-        $this->assertSame(1, $this->hook->count(WorkerEvent::Stopping));
+        self::assertSame(3, FrankenPhpSimulator::$requestsDelivered);
+        self::assertSame('okokok', $output);
+        self::assertSame(3, $this->driver->metrics()->requestsHandled);
+        self::assertSame(1, $this->hook->count(WorkerEvent::Stopping));
     }
 
     public function testStopsWhenTheServerStopsTheWorker(): void
@@ -52,11 +52,11 @@ final class FrankenPhpDriverTest extends TestCase
         FrankenPhpSimulator::reset(pendingRequests: 2);
         $this->driver->configure(new WorkerConfig(DriverType::FrankenPhp, maxRequests: 0));
 
-        $this->serve(new CallbackHandler(static fn () => new Response(204)));
+        $this->serve(new CallbackHandler(static fn() => new Response(204)));
 
-        $this->assertSame(2, FrankenPhpSimulator::$requestsDelivered);
-        $this->assertSame(1, $this->hook->count(WorkerEvent::Started));
-        $this->assertSame(1, $this->hook->count(WorkerEvent::Stopping));
+        self::assertSame(2, FrankenPhpSimulator::$requestsDelivered);
+        self::assertSame(1, $this->hook->count(WorkerEvent::Started));
+        self::assertSame(1, $this->hook->count(WorkerEvent::Stopping));
     }
 
     public function testFailedRequestsCountTowardMaxRequests(): void
@@ -64,10 +64,10 @@ final class FrankenPhpDriverTest extends TestCase
         FrankenPhpSimulator::reset(pendingRequests: 5);
         $this->driver->configure(new WorkerConfig(DriverType::FrankenPhp, maxRequests: 2));
 
-        $this->serve(new CallbackHandler(static fn () => throw new LogicException('down')));
+        $this->serve(new CallbackHandler(static fn() => throw new LogicException('down')));
 
-        $this->assertSame(2, FrankenPhpSimulator::$requestsDelivered);
-        $this->assertSame(2, $this->driver->metrics()->requestsFailed);
+        self::assertSame(2, FrankenPhpSimulator::$requestsDelivered);
+        self::assertSame(2, $this->driver->metrics()->requestsFailed);
     }
 
     public function testMemoryThresholdRecyclesAndEmitsTheEvent(): void
@@ -75,21 +75,21 @@ final class FrankenPhpDriverTest extends TestCase
         FrankenPhpSimulator::reset(pendingRequests: 5);
         $this->driver->configure(new WorkerConfig(DriverType::FrankenPhp, maxRequests: 0, memoryLimitMb: 1));
 
-        $this->serve(new CallbackHandler(static fn () => new Response(200)));
+        $this->serve(new CallbackHandler(static fn() => new Response(200)));
 
-        $this->assertSame(1, FrankenPhpSimulator::$requestsDelivered);
-        $this->assertSame(1, $this->hook->count(WorkerEvent::MemoryLimitExceeded));
+        self::assertSame(1, FrankenPhpSimulator::$requestsDelivered);
+        self::assertSame(1, $this->hook->count(WorkerEvent::MemoryLimitExceeded));
     }
 
     public function testAvailableOnlyInWorkerMode(): void
     {
         // The polyfill defines the function, as FrankenPHP classic mode does.
-        $this->assertFalse(FrankenPhpDriver::isAvailable());
+        self::assertFalse(FrankenPhpDriver::isAvailable());
 
         $_SERVER['FRANKENPHP_WORKER'] = '1';
 
         try {
-            $this->assertTrue(FrankenPhpDriver::isAvailable());
+            self::assertTrue(FrankenPhpDriver::isAvailable());
         } finally {
             unset($_SERVER['FRANKENPHP_WORKER']);
         }
