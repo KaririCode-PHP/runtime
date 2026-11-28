@@ -1,0 +1,115 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Runtime\ValueObject;
+
+use InvalidArgumentException;
+use KaririCode\Runtime\Configuration\Environment;
+use KaririCode\Runtime\Enum\DriverType;
+use KaririCode\Runtime\Enum\RecycleReason;
+
+// ── WorkerConfig ─────────────────────────────────────────────────────
+// Immutable worker settings. Each field states which driver honours it;
+// a field is never advertised for a driver that ignores it.
+//
+//   driver         all          which runtime serves requests
+//   workers        Swoole       FrankenPHP: Caddyfile `worker { num }`;
+//                               RoadRunner: .rr.yaml `pool.num_workers`;
+//                               FPM: `pm.max_children`
+//   maxRequests    FrankenPHP,  requests per worker before recycling
+//                  RoadRunner,  (Swoole: native `max_request`;
+//                  Swoole       FPM: `pm.max_requests`); 0 = never
+//   listen         Swoole       host:port or [ipv6]:port to bind
+//   http2          Swoole       `open_http2_protocol`
+//   memoryLimitMb  FrankenPHP,  recycle once real usage exceeds it;
+//                  RoadRunner   0 = disabled
+//
+// Request timeouts are deliberately absent: they belong to the server
+// (Caddy timeouts, RoadRunner `pool.supervisor.exec_ttl`, FPM
+// `request_terminate_timeout`), which can interrupt a running request.
+// ─────────────────────────────────────────────────────────────────────
+
+final readonly class WorkerConfig
+{
+    private const int BYTES_PER_MEGABYTE = 1_048_576;
+
+    /** Recycle below PHP's own limit so the worker exits before a fatal. */
+    private const int DEFAULT_MEMORY_SHARE_PERCENT = 80;
+
+    public function __construct(
+        public DriverType $driver,
+        public int $workers = 4,
+        public int $maxRequests = 500,
+        public string $listen = '0.0.0.0:8000',
+        public bool $http2 = true,
+        public int $memoryLimitMb = 0,
+    ) {
+        if ($workers < 1) {
+            throw new InvalidArgumentException("WorkerConfig: workers must be >= 1, got {$workers}.");
+        }
+
+        if ($maxRequests < 0) {
+            throw new InvalidArgumentException("WorkerConfig: maxRequests must be >= 0, got {$maxRequests}.");
+        }
+
+        if ($memoryLimitMb < 0) {
+            throw new InvalidArgumentException("WorkerConfig: memoryLimitMb must be >= 0, got {$memoryLimitMb}.");
+        }
+
+        ListenAddress::fromString($listen);
+    }
+
+    /**
+     * Reads KARIRICODE_* variables. When KARIRICODE_MEMORY_LIMIT_MB is
+     * unset, the threshold defaults to 80% of PHP's memory_limit (0 when
+     * memory_limit is -1), so the recycle is reachable under any ini.
+     *
+     * @throws \KaririCode\Runtime\Exception\RuntimeException RT-9100/9101/9102
+     */
+    public static function fromEnvironment(Environment $environment = new Environment()): self
+    {
+        return new self(
+            driver: DriverType::fromEnvironment($environment),
+            workers: $environment->integer('KARIRICODE_WORKERS', 4),
+            maxRequests: $environment->integer('KARIRICODE_MAX_REQUESTS', 500),
+            listen: $environment->get('KARIRICODE_LISTEN') ?? '0.0.0.0:8000',
+            http2: $environment->boolean('KARIRICODE_HTTP2', true),
+            memoryLimitMb: $environment->integer(
+                'KARIRICODE_MEMORY_LIMIT_MB',
+                self::defaultMemoryLimitMb((string) ini_get('memory_limit')),
+            ),
+        );
+    }
+
+    /**
+     * @param string $phpMemoryLimit an ini shorthand such as "128M", "1G" or "-1"
+     */
+    public static function defaultMemoryLimitMb(string $phpMemoryLimit): int
+    {
+        $bytes = ini_parse_quantity($phpMemoryLimit);
+
+        if ($bytes <= 0) {
+            return 0;
+        }
+
+        return intdiv($bytes * self::DEFAULT_MEMORY_SHARE_PERCENT, 100 * self::BYTES_PER_MEGABYTE);
+    }
+
+    /**
+     * Pure recycling decision, evaluated after each response is sent.
+     * Memory wins over the request count because it signals a leak.
+     */
+    public function recycleReason(int $requestsServed, int $memoryUsageBytes): ?RecycleReason
+    {
+        if ($this->memoryLimitMb > 0 && $memoryUsageBytes > $this->memoryLimitMb * self::BYTES_PER_MEGABYTE) {
+            return RecycleReason::MemoryLimit;
+        }
+
+        if ($this->maxRequests > 0 && $requestsServed >= $this->maxRequests) {
+            return RecycleReason::MaxRequests;
+        }
+
+        return null;
+    }
+}

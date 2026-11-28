@@ -1,0 +1,201 @@
+# KaririCode\Runtime
+
+**Keep a PSR-15 application booted between requests on FrankenPHP, RoadRunner or Swoole — or run it unchanged on PHP-FPM.**
+
+[![PHP](https://img.shields.io/badge/php-%5E8.4-blue)](https://www.php.net/)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3_Level_1-orange)](docs/spec/SPEC-001-runtime-v4.md)
+[![PHPStan](https://img.shields.io/badge/PHPStan-level_max-brightgreen)](phpstan.neon)
+
+## 1. Why KaririCode\Runtime
+
+Under PHP-FPM every request pays the full bootstrap: autoloading, container build, configuration, routes. Worker runtimes pay it once per worker and then serve many requests from the same process. What you gain is the bootstrap cost removed from each request, so it depends on how heavy your bootstrap is — measure it with your own application.
+
+A persistent process brings two obligations this package handles for you:
+
+- **State isolation** — `RequestSandbox` restores request-scoped state after every request.
+- **Worker hygiene** — recycling by request count or memory, generic error responses, and PSR-3 logging of every failure.
+
+## 2. Installation
+
+```bash
+# FrankenPHP, Swoole or PHP-FPM
+composer require kariricode/runtime nyholm/psr7 nyholm/psr7-server
+
+# RoadRunner
+composer require kariricode/runtime nyholm/psr7 spiral/roadrunner-http spiral/roadrunner-worker
+
+# Swoole also needs the extension (ext-openswoole 22+ works through its \Swoole namespace)
+pecl install swoole
+```
+
+## 3. Quick Start
+
+```php
+<?php
+// public/index.php
+declare(strict_types=1);
+
+use KaririCode\Runtime\Runtime;
+
+require dirname(__DIR__) . '/vendor/autoload.php';
+
+$app = require dirname(__DIR__) . '/bootstrap/app.php'; // PSR-15 handler, booted once
+
+$runtime = Runtime::boot();                              // detects the driver, reads KARIRICODE_*
+$runtime->sandbox->register('tenant', $app->tenant());   // services with request state
+$runtime->run($app);                                     // never returns
+```
+
+The same file serves every runtime. Server configuration examples (worker-mode Caddyfile, `.rr.yaml`) are in [SPEC-001 §10](docs/spec/SPEC-001-runtime-v4.md).
+
+## 4. Drivers and Detection
+
+| Driver | Selected when | Recycling |
+|---|---|---|
+| FrankenPHP | `frankenphp_handle_request()` exists **and** `FRANKENPHP_WORKER` is set (worker mode) | request count and memory, in the PHP loop |
+| RoadRunner | `RR_MODE=http` | request count and memory, stop handshake |
+| Swoole | only when selected: `KARIRICODE_RUNTIME_DRIVER=swoole` | native `max_request` |
+| PHP-FPM | otherwise — also FrankenPHP classic mode, CGI, mod_php | php-fpm `pm.max_requests` |
+
+There is no silent fallback: a detected or explicit driver whose requirements are missing fails at boot with **RT-9101** and a message naming what is missing. A RoadRunner worker started for another plugin (`RR_MODE=jobs`, `grpc`…) is rejected the same way. Swoole is never auto-detected because the extension is often loaded in FPM images.
+
+## 5. RequestSandbox — Per-Request State Isolation
+
+```php
+use KaririCode\Runtime\Contract\Sandboxable;
+use KaririCode\Runtime\Sandbox\SandboxSnapshot;
+
+final class TenantContext implements Sandboxable
+{
+    public private(set) ?string $tenantId = null;
+
+    public function switchTo(string $tenantId): void
+    {
+        $this->tenantId = $tenantId;
+    }
+
+    public function snapshot(): SandboxSnapshot
+    {
+        return SandboxSnapshot::capture('tenant', ['tenantId' => $this->tenantId]);
+    }
+
+    public function restore(SandboxSnapshot $snapshot): void
+    {
+        $tenantId = $snapshot->state['tenantId'] ?? null;
+        $this->tenantId = is_string($tenantId) ? $tenantId : null;
+    }
+}
+```
+
+Snapshot only request state (tenant, identity, locale), not caches or connection pools meant to persist. If any `restore()` fails, every other service is still restored and the worker ends with RT-9130. Requests in one process run strictly one at a time; under Swoole this is why coroutines are disabled ([ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md)).
+
+## 6. Lifecycle Hooks and Observability
+
+```php
+use KaririCode\Runtime\Contract\WorkerLifecycleHook;
+use KaririCode\Runtime\Enum\WorkerEvent;
+
+$runtime = Runtime::boot(logger: $psr3Logger);
+$runtime->addLifecycleHook(new class implements WorkerLifecycleHook {
+    public function onWorkerEvent(WorkerEvent $event): void
+    {
+        // Started, RequestBegin, RequestFailed, RequestEnd, MemoryLimitExceeded, Stopping
+    }
+});
+```
+
+A handler exception is logged at `error` with the Throwable under the PSR-3 `exception` key and answered with `{"error":"Internal Server Error"}` — the client never sees details. `$runtime->metrics()` returns handled/failed counts, failure rate, uptime, peak memory and mean request duration for the worker.
+
+## 7. Worker Recycling
+
+After each response, the worker stops serving when it has served `KARIRICODE_MAX_REQUESTS` requests (failed ones included) or when real memory exceeds `KARIRICODE_MEMORY_LIMIT_MB` — by default 80% of PHP's `memory_limit`, so the recycle happens before PHP's own fatal error. Garbage collection also runs after each response, off the client's critical path. See [ADR-003](docs/adr/ADR-003-memory-based-recycling.md) and [ADR-005](docs/adr/ADR-005-worker-loop-ownership.md).
+
+## 8. Framework Integration and Custom Drivers
+
+```php
+use KaririCode\Runtime\Provider\RuntimeFactory;
+use KaririCode\Runtime\Provider\RuntimeServiceProvider;
+
+// Any PSR-11 container: the factory reuses the container's RequestSandbox
+$runtime = (new RuntimeFactory())($container);
+
+// KaririCode framework container
+(new RuntimeServiceProvider())->register($container);
+```
+
+Custom drivers are injected; there is no global registry:
+
+```php
+$runtime = Runtime::boot(
+    driverFactory: static fn (RequestSandbox $sandbox, WorkerLifecycle $lifecycle): RuntimeDriver
+        => new MyDriver($sandbox, $lifecycle),
+);
+```
+
+## 9. Environment Variables
+
+| Variable | Default | Applies to |
+|---|---|---|
+| `KARIRICODE_RUNTIME_DRIVER` | detected | all (`frankenphp`, `roadrunner`, `swoole`, `phpfpm`; case-insensitive) |
+| `KARIRICODE_MAX_REQUESTS` | 500 | FrankenPHP, RoadRunner, Swoole (0 = never) |
+| `KARIRICODE_MEMORY_LIMIT_MB` | 80% of `memory_limit` | FrankenPHP, RoadRunner (0 = disabled) |
+| `KARIRICODE_WORKERS` | 4 | Swoole |
+| `KARIRICODE_LISTEN` | `0.0.0.0:8000` | Swoole (`host:port`, `[ipv6]:port`) |
+| `KARIRICODE_HTTP2` | true | Swoole |
+
+Malformed values fail at boot (RT-9102) instead of silently becoming defaults. Worker counts and request timeouts for FrankenPHP, RoadRunner and PHP-FPM belong to the server configuration.
+
+## 10. Error Codes
+
+| Code | Meaning |
+|---|---|
+| RT-9100 | `KARIRICODE_RUNTIME_DRIVER` names no driver |
+| RT-9101 | driver requirements not met (SAPI marker, extension or package) |
+| RT-9102 | malformed runtime environment variable |
+| RT-9103 | nyholm/psr7 or nyholm/psr7-server missing |
+| RT-9130 | request state could not be restored; the worker ends |
+
+## 11. Ecosystem Position
+
+```
+application (PSR-15 handler)
+        │
+kariricode/runtime ── PSR-7 / PSR-15 boundary (nyholm), PSR-3 logging, PSR-11 factory
+        │
+FrankenPHP · RoadRunner · Swoole · PHP-FPM
+```
+
+Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)). The runtime depends only on PSR packages.
+
+## 12. Architecture and Quality Gates
+
+```
+src/
+├── Runtime.php            composition root: boot, run, metrics
+├── Configuration/         Environment (strict env parsing)
+├── Contract/              RuntimeDriver, Sandboxable, WorkerLifecycleHook
+├── Driver/                FrankenPhp, RoadRunner, Swoole, PhpFpm (transport only)
+├── Enum/                  DriverType, WorkerEvent, RecycleReason
+├── Exception/             RuntimeException (RT-9100–9199)
+├── Http/                  HttpMessageFactory (PSR-7 conversion, SAPI emitter)
+├── Lifecycle/             RequestCycle (shared request bracket), WorkerLifecycle
+├── Provider/              RuntimeFactory (PSR-11), RuntimeServiceProvider
+├── Sandbox/               RequestSandbox, SandboxSnapshot
+└── ValueObject/           WorkerConfig, ListenAddress, RuntimeResult
+```
+
+```bash
+composer phpstan            # level max — 0 errors (src + tests)
+composer test               # 97 unit tests
+composer test-integration   # 5 end-to-end tests through PHP's built-in server
+composer test-conformance   # ARFA 1.3 / Spec V4.0 checklist as 13 executable tests
+composer cs-check           # house php-cs-fixer ruleset
+composer quality            # all of the above
+```
+
+Design decisions: [ADR-001](docs/adr/ADR-001-driver-abstraction.md) to [ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md). Full specification and errata: [SPEC-001](docs/spec/SPEC-001-runtime-v4.md). Changes: [CHANGELOG](CHANGELOG.md).
+
+## 13. License
+
+MIT © 2025-2026 Walmir Silva. See [LICENSE](LICENSE).

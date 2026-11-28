@@ -1,0 +1,65 @@
+# Changelog
+
+All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed / Fixed. Errata IDs refer to [SPEC-001 §16](docs/spec/SPEC-001-runtime-v4.md).
+
+## [4.0.5] — 2026-09-29
+
+Deep review measured with a real toolchain (PHP 8.4.12, PHPUnit 11.5, PHPStan 2.x level max).
+
+### Breaking
+
+- `RuntimeDriver::serve()` returns `void` when the worker must stop; `Runtime::run()` exits. Drivers declared `never` remain compatible (ADR-005).
+- `Runtime::registerDriver()` / `resetCustomDrivers()` removed — inject custom drivers with `Runtime::boot(driverFactory: …)` (E45).
+- `Runtime::sandbox()` → `$runtime->sandbox`; `RequestSandbox::flushCount()` → `$cyclesCompleted`; `registeredServices()` → `$serviceIds` (E46).
+- `WorkerConfig::$requestTimeout` and `KARIRICODE_REQUEST_TIMEOUT` removed: no driver honoured them (E47).
+- `WorkerConfig::$memoryLimitMb` defaults to 0 in the constructor; `fromEnvironment()` defaults to 80% of `memory_limit` (E48).
+- `WorkerEvent::MemoryLimitApproached` → `MemoryLimitExceeded` (`worker.memory_limit_exceeded`) (E50).
+- `RuntimeException::sandboxFlushFailed()` → `sandboxRestoreFailed(list<string>, Throwable)`; `HttpMessageFactory::emitError()` → `emitServerError()`.
+- Detection: FrankenPHP requires `FRANKENPHP_WORKER`; RoadRunner requires `RR_MODE=http`; Swoole is explicit only; no silent fallback to PHP-FPM (E28–E30, E40).
+- `extra.arfa.level` 3 → 1: ARFA 1.3 defines levels 1 and 2 only (E43).
+
+### Added
+
+- `Lifecycle\RequestCycle` — the request bracket shared by every driver.
+- `Configuration\Environment` — strict environment parsing (RT-9102); `ValueObject\ListenAddress`; `Enum\RecycleReason`.
+- `Provider\RuntimeFactory` — PSR-11 factory reusing the container's `RequestSandbox` (ADR-004).
+- Error codes RT-9100, RT-9102, RT-9103.
+- Test suites: Unit (97), Integration (5, through PHP's built-in server), Conformance (13, the Spec V4.0 checklist); composer scripts `test`, `test-integration`, `test-conformance`, `phpstan`, `cs-check`, `cs-fix`, `quality`.
+- ADR-004 (integration boundary), ADR-005 (loop ownership), ADR-006 (Swoole sequential mode); LICENSE; `.php-cs-fixer.dist.php`; `.gitignore`; `.gitattributes`.
+
+### Changed
+
+- `RoadRunnerDriver`: malformed payloads → 400; handler failures → generic 500 through `respond()`; recycling through `stop()` + continue (E31, E32).
+- `SwooleDriver`: `enable_coroutine => false`; per-worker state on `workerStart`; requests built by `HttpMessageFactory::fromSwoole()` (E24, E36, E37).
+- Garbage collection runs after each response in persistent drivers instead of every 100 sandbox cycles.
+- ADR-001–003 rewritten in the canonical format; SPEC-001 rewritten with the E-001–E-012 audit; README without unsourced performance multipliers.
+
+### Fixed
+
+- FrankenPHP workers never recycled — the SAPI discards the callback's return value (E23).
+- Handler exceptions were never logged (E25); the provider and the runtime used different sandboxes (E26).
+- Swoole kept only the last `Set-Cookie` (E27); IPv6 listen addresses could not bind (E42).
+- `202 Accepted` + `Location` was sent as `302 Found`; stray output lost the status and headers when `output_buffering=0` (E33, E34 — both measured through a real SAPI).
+- Response bodies were loaded whole into memory (E35).
+- Metrics: PHP-FPM reported one request before serving; the mean ignored failed requests; failures did not count toward `maxRequests` (E38, E39).
+- `RequestSandbox::after()` stopped at the first failing restore (E41).
+- The package could not be installed: `kariricode/framework` is not on Packagist (E44).
+- Empty brace-expansion directories and a scratch `tasks/` directory shipped since the original upload (E52).
+
+## [4.0.4]
+
+### Fixed
+
+- Removed dead code: `RoadRunnerConfig`, four unreachable exception factories, `WorkerEvent::Reloading` (E17–E19); documentation aligned with the code (E20–E22).
+
+## [4.0.3]
+
+### Fixed
+
+- Custom-driver key validation, exhaustive-match typing, IPv6-aware listen parsing, environment read from `$_ENV`/`$_SERVER`/`getenv()` (E12–E16).
+
+## [4.0.2]
+
+### Fixed
+
+- Failure-rate denominator, PHP-FPM failure tracking, Swoole body/upload handling, generic error bodies, memory-based recycling, `fromEnvironment()` instead of `fromArray()` (E1–E11).

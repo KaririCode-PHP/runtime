@@ -1,0 +1,81 @@
+{
+    "name": "kariricode/runtime",
+    "description": "Persistent worker runtime for KaririCode applications: one PSR-15 handler served by FrankenPHP worker mode, RoadRunner, Swoole, or a classic PHP-FPM/CGI SAPI.",
+    "type": "library",
+    "license": "MIT",
+    "keywords": [
+        "kariricode",
+        "runtime",
+        "worker",
+        "frankenphp",
+        "roadrunner",
+        "swoole",
+        "psr-15",
+        "arfa"
+    ],
+    "authors": [
+        {
+            "name": "Walmir Silva"
+        }
+    ],
+    "require": {
+        "php": "^8.4",
+        "psr/container": "^2.0",
+        "psr/http-message": "^2.0",
+        "psr/http-server-handler": "^1.0",
+        "psr/log": "^3.0"
+    },
+    "require-dev": {
+        "friendsofphp/php-cs-fixer": "^3.64",
+        "nyholm/psr7": "^1.8",
+        "nyholm/psr7-server": "^1.1",
+        "phpstan/phpstan": "^2.1",
+        "phpunit/phpunit": "^11.5",
+        "spiral/roadrunner-http": "^3.5",
+        "spiral/roadrunner-worker": "^3.6",
+        "swoole/ide-helper": "^6.0"
+    },
+    "suggest": {
+        "nyholm/psr7": "Required by every driver (PSR-7/PSR-17 implementation)",
+        "nyholm/psr7-server": "Required by the FrankenPHP, Swoole and PHP-FPM drivers (ServerRequestCreator)",
+        "spiral/roadrunner-http": "Required by the RoadRunner driver (PSR-7 worker)",
+        "spiral/roadrunner-worker": "Required by the RoadRunner driver (worker relay)",
+        "ext-swoole": "Required by the Swoole driver (ext-openswoole 22+ also works through its \\Swoole namespace)"
+    },
+    "autoload": {
+        "psr-4": {
+            "KaririCode\\Runtime\\": "src/"
+        }
+    },
+    "autoload-dev": {
+        "psr-4": {
+            "KaririCode\\Runtime\\Tests\\": "tests/"
+        }
+    },
+    "scripts": {
+        "test": "phpunit --testsuite Unit",
+        "test-conformance": "phpunit --testsuite Conformance",
+        "phpstan": "phpstan analyse --no-progress --memory-limit=1G",
+        "cs-check": "php-cs-fixer fix --dry-run --diff",
+        "cs-fix": "php-cs-fixer fix",
+        "quality": [
+            "@cs-check",
+            "@phpstan",
+            "@test",
+            "@test-integration",
+            "@test-conformance"
+        ],
+        "test-integration": "phpunit --testsuite Integration"
+    },
+    "extra": {
+        "arfa": {
+            "version": "1.3",
+            "level": 1,
+            "error-codes": "RT-9100-9199"
+        }
+    },
+    "config": {
+        "sort-packages": true
+    },
+    "minimum-stability": "stable"
+}

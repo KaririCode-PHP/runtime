@@ -1,0 +1,164 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Runtime\Driver;
+
+use KaririCode\Runtime\Contract\RuntimeDriver;
+use KaririCode\Runtime\Enum\DriverType;
+use KaririCode\Runtime\Enum\WorkerEvent;
+use KaririCode\Runtime\Http\HttpMessageFactory;
+use KaririCode\Runtime\Lifecycle\RequestCycle;
+use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
+use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\ValueObject\ListenAddress;
+use KaririCode\Runtime\ValueObject\RuntimeResult;
+use KaririCode\Runtime\ValueObject\WorkerConfig;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+use Swoole\Http\Request;
+use Swoole\Http\Response;
+use Swoole\Http\Server;
+
+// ── SwooleDriver ─────────────────────────────────────────────────────
+// Swoole (or OpenSwoole, whose v22+ keeps the \Swoole namespace)
+// HTTP server started by the runtime itself.
+//
+// Sequential mode: enable_coroutine is disabled so each worker process
+// handles one request at a time. With coroutines, requests interleave
+// inside one process and the process-global RequestSandbox would
+// restore one request's state over another's (ADR-006). Concurrency
+// comes from worker_num processes, as in FrankenPHP and RoadRunner.
+//
+// Per-process state is (re)initialised on workerStart, after fork:
+// Started is emitted by each worker (not by the master) and metrics
+// start at the worker's own birth.
+//
+// Multi-value headers are passed to Response::header() as one array:
+// repeated calls with the same key overwrite, which would drop all but
+// the last Set-Cookie. Selection is always explicit (never detected).
+// ─────────────────────────────────────────────────────────────────────
+
+final class SwooleDriver implements RuntimeDriver
+{
+    private WorkerConfig $config;
+
+    private RequestCycle $cycle;
+
+    /** Whether the current request's response was ended (one request at a time per process). */
+    private bool $responseEnded = false;
+
+    public function __construct(
+        private readonly RequestSandbox $sandbox,
+        private readonly WorkerLifecycle $lifecycle,
+        private readonly HttpMessageFactory $messageFactory,
+    ) {
+        $this->cycle = new RequestCycle($sandbox, $lifecycle);
+        $this->config = new WorkerConfig(DriverType::Swoole);
+    }
+
+    public static function isAvailable(): bool
+    {
+        return (extension_loaded('swoole') || extension_loaded('openswoole'))
+            && HttpMessageFactory::canCreateServerRequests();
+    }
+
+    public function configure(WorkerConfig $config): void
+    {
+        $this->config = $config;
+    }
+
+    public function serve(RequestHandlerInterface $handler): void
+    {
+        $address = ListenAddress::fromString($this->config->listen);
+
+        $server = $address->isIpv6
+            ? new Server($address->host, $address->port, SWOOLE_BASE, SWOOLE_SOCK_TCP6)
+            : new Server($address->host, $address->port);
+
+        $server->set([
+            'worker_num' => $this->config->workers,
+            'max_request' => $this->config->maxRequests,
+            'open_http2_protocol' => $this->config->http2,
+            'enable_coroutine' => false,
+        ]);
+
+        $server->on('workerStart', function (): void {
+            $this->cycle = new RequestCycle($this->sandbox, $this->lifecycle);
+            $this->lifecycle->emit(WorkerEvent::Started);
+        });
+
+        $server->on('request', function (Request $request, Response $response) use ($handler): void {
+            $this->responseEnded = false;
+
+            $this->cycle->run(
+                function () use ($handler, $request, $response): void {
+                    $this->write($response, $handler->handle($this->toServerRequest($request)));
+                },
+                function () use ($response): void {
+                    if (!$this->responseEnded) {
+                        $this->write($response, $this->messageFactory->serverErrorResponse());
+                    }
+                },
+            );
+
+            gc_collect_cycles();
+        });
+
+        $server->on('workerStop', function (): void {
+            $this->lifecycle->emit(WorkerEvent::Stopping);
+        });
+
+        $server->start();
+    }
+
+    public function metrics(): RuntimeResult
+    {
+        return $this->cycle->metrics(DriverType::Swoole);
+    }
+
+    private function toServerRequest(Request $request): ServerRequestInterface
+    {
+        $body = $request->rawContent();
+
+        return $this->messageFactory->fromSwoole(
+            server: self::arrayOrEmpty($request->server),
+            headers: self::arrayOrEmpty($request->header),
+            cookies: self::arrayOrEmpty($request->cookie),
+            query: self::arrayOrEmpty($request->get),
+            parsedBody: is_array($request->post) ? $request->post : null,
+            files: self::arrayOrEmpty($request->files),
+            body: is_string($body) ? $body : '',
+        );
+    }
+
+    private function write(Response $response, ResponseInterface $psrResponse): void
+    {
+        $response->status($psrResponse->getStatusCode(), $psrResponse->getReasonPhrase());
+
+        foreach ($psrResponse->getHeaders() as $name => $values) {
+            $response->header((string) $name, $values);
+        }
+
+        $body = $psrResponse->getBody();
+
+        if ($body->isSeekable()) {
+            $body->rewind();
+        }
+
+        $response->end($body->getContents());
+        $this->responseEnded = true;
+    }
+
+    /**
+     * Swoole leaves request arrays null when absent; stub typings vary
+     * between Swoole and OpenSwoole, so normalise defensively.
+     *
+     * @return array<array-key, mixed>
+     */
+    private static function arrayOrEmpty(mixed $value): array
+    {
+        return is_array($value) ? $value : [];
+    }
+}

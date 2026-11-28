@@ -1,0 +1,79 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Runtime\Tests\Unit;
+
+use KaririCode\Runtime\Enum\DriverType;
+use KaririCode\Runtime\Enum\WorkerEvent;
+use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
+use KaririCode\Runtime\Runtime;
+use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Tests\Fixture\RecordingHook;
+use KaririCode\Runtime\Tests\Fixture\TestRuntimeDriver;
+use KaririCode\Runtime\ValueObject\WorkerConfig;
+use PHPUnit\Framework\TestCase;
+
+final class RuntimeTest extends TestCase
+{
+    public function testBootsTheExplicitDriver(): void
+    {
+        $runtime = Runtime::boot(new WorkerConfig(DriverType::PhpFpm));
+
+        $metrics = $runtime->metrics();
+        $this->assertSame(DriverType::PhpFpm, $metrics->driver);
+        $this->assertSame(0, $metrics->totalRequests());
+    }
+
+    public function testExposesTheSandboxItWasGiven(): void
+    {
+        $sandbox = new RequestSandbox();
+
+        $runtime = Runtime::boot(new WorkerConfig(DriverType::PhpFpm), sandbox: $sandbox);
+
+        $this->assertSame($sandbox, $runtime->sandbox);
+    }
+
+    public function testDriverFactoryReceivesTheSharedSandboxAndLifecycle(): void
+    {
+        $sandbox = new RequestSandbox();
+        $config = new WorkerConfig(DriverType::Swoole);
+        $driver = null;
+
+        $runtime = Runtime::boot(
+            $config,
+            sandbox: $sandbox,
+            driverFactory: static function (RequestSandbox $s, WorkerLifecycle $l) use (&$driver): TestRuntimeDriver {
+                return $driver = new TestRuntimeDriver($s, $l);
+            },
+        );
+
+        $this->assertInstanceOf(TestRuntimeDriver::class, $driver);
+        $this->assertSame($sandbox, $driver->sandbox);
+        $this->assertSame($config, $driver->configured, 'configure() runs once with the boot config');
+
+        $hook = new RecordingHook();
+        $this->assertSame($runtime, $runtime->addLifecycleHook($hook));
+        $driver->lifecycle->emit(WorkerEvent::Started);
+        $this->assertSame([WorkerEvent::Started], $hook->events);
+    }
+
+    public function testUnavailableExplicitDriverFailsInsteadOfFallingBack(): void
+    {
+        // Not in FrankenPHP worker mode (no FRANKENPHP_WORKER): falling back to
+        // request-per-process semantics would speak the wrong protocol.
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionCode(9101);
+
+        Runtime::boot(new WorkerConfig(DriverType::FrankenPhp));
+    }
+
+    public function testRoadRunnerRequiresItsHttpMode(): void
+    {
+        $this->expectException(RuntimeException::class);
+        $this->expectExceptionCode(9101);
+
+        Runtime::boot(new WorkerConfig(DriverType::RoadRunner));
+    }
+}

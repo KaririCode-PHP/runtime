@@ -1,0 +1,139 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Runtime\Driver;
+
+use KaririCode\Runtime\Configuration\Environment;
+use KaririCode\Runtime\Contract\RuntimeDriver;
+use KaririCode\Runtime\Enum\DriverType;
+use KaririCode\Runtime\Enum\WorkerEvent;
+use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Http\HttpMessageFactory;
+use KaririCode\Runtime\Lifecycle\RequestCycle;
+use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
+use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\ValueObject\RuntimeResult;
+use KaririCode\Runtime\ValueObject\WorkerConfig;
+use Nyholm\Psr7\Factory\Psr17Factory;
+use Psr\Http\Server\RequestHandlerInterface;
+use Spiral\RoadRunner\Http\PSR7Worker;
+use Spiral\RoadRunner\Http\PSR7WorkerInterface;
+use Spiral\RoadRunner\Worker;
+use Throwable;
+
+// ── RoadRunnerDriver ─────────────────────────────────────────────────
+// RoadRunner http plugin, following the official PHP worker loop:
+//
+//   waitRequest() throws  → 400 and keep serving (malformed payload)
+//   waitRequest() null    → RoadRunner asked this worker to stop
+//   handler throws        → generic 500 via respond(); the exception
+//                           goes to PSR-3, never to RoadRunner/client
+//
+// Recycling uses the documented handshake: WorkerInterface::stop()
+// followed by `continue`. RoadRunner answers with a stop command, so
+// the next waitRequest() returns null and the loop ends cleanly —
+// exiting without it looks like a crashed worker (ADR-005).
+//
+// Only RR_MODE=http is served: RoadRunner also spawns jobs, grpc and
+// temporal workers with other RR_MODE values.
+// ─────────────────────────────────────────────────────────────────────
+
+final class RoadRunnerDriver implements RuntimeDriver
+{
+    private WorkerConfig $config;
+
+    private readonly RequestCycle $cycle;
+
+    /**
+     * @param PSR7WorkerInterface|null $worker injected in tests; connected lazily in serve() otherwise
+     */
+    public function __construct(
+        RequestSandbox $sandbox,
+        private readonly WorkerLifecycle $lifecycle,
+        private readonly HttpMessageFactory $messageFactory,
+        private readonly ?PSR7WorkerInterface $worker = null,
+    ) {
+        $this->cycle = new RequestCycle($sandbox, $lifecycle);
+        $this->config = new WorkerConfig(DriverType::RoadRunner);
+    }
+
+    public static function isAvailable(): bool
+    {
+        return new Environment()->get('RR_MODE') === 'http'
+            && class_exists(PSR7Worker::class)
+            && HttpMessageFactory::isAvailable();
+    }
+
+    public function configure(WorkerConfig $config): void
+    {
+        $this->config = $config;
+    }
+
+    public function serve(RequestHandlerInterface $handler): void
+    {
+        $worker = $this->worker ?? $this->connect();
+        $stopRequested = false;
+
+        $this->lifecycle->emit(WorkerEvent::Started);
+
+        while (true) {
+            try {
+                $request = $worker->waitRequest();
+            } catch (Throwable $exception) {
+                $this->lifecycle->requestRejected($exception);
+                $worker->respond($this->messageFactory->badRequestResponse());
+
+                continue;
+            }
+
+            if ($request === null) {
+                break;
+            }
+
+            $this->cycle->run(
+                static function () use ($worker, $handler, $request): void {
+                    $worker->respond($handler->handle($request));
+                },
+                function () use ($worker): void {
+                    $worker->respond($this->messageFactory->serverErrorResponse());
+                },
+            );
+
+            gc_collect_cycles();
+
+            if ($stopRequested) {
+                continue;
+            }
+
+            $reason = $this->config->recycleReason($this->cycle->requestsServed, memory_get_usage(true));
+
+            if ($reason !== null) {
+                $this->lifecycle->recycling($reason);
+                $worker->getWorker()->stop();
+                $stopRequested = true;
+            }
+        }
+
+        $this->lifecycle->emit(WorkerEvent::Stopping);
+    }
+
+    public function metrics(): RuntimeResult
+    {
+        return $this->cycle->metrics(DriverType::RoadRunner);
+    }
+
+    private function connect(): PSR7WorkerInterface
+    {
+        if (!self::isAvailable()) {
+            throw RuntimeException::driverUnavailable(
+                DriverType::RoadRunner->value,
+                'RR_MODE=http (set by RoadRunner) plus spiral/roadrunner-http and nyholm/psr7',
+            );
+        }
+
+        $psr17 = new Psr17Factory();
+
+        return new PSR7Worker(Worker::create(), $psr17, $psr17, $psr17);
+    }
+}

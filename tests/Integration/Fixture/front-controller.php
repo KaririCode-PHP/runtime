@@ -1,0 +1,31 @@
+<?php
+
+declare(strict_types=1);
+
+// Front controller served by `php -S` in CliServerTest: a real
+// request-per-execution SAPI exercising the PHP-FPM driver end to end.
+
+use KaririCode\Runtime\Enum\DriverType;
+use KaririCode\Runtime\Runtime;
+use KaririCode\Runtime\Tests\Fixture\CallbackHandler;
+use KaririCode\Runtime\ValueObject\WorkerConfig;
+use Nyholm\Psr7\Response;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+
+require dirname(__DIR__, 3) . '/vendor/autoload.php';
+
+$handler = new CallbackHandler(static fn (ServerRequestInterface $request): ResponseInterface => match ($request->getUri()->getPath()) {
+    '/accepted' => new Response(202, ['Location' => '/jobs/1'], 'queued'),
+    '/cookies' => new Response(200, ['Set-Cookie' => ['a=1; Path=/', 'b=2; Path=/']], 'two cookies'),
+    '/stray' => (static function (): ResponseInterface {
+        echo 'STRAY';
+
+        return new Response(201, ['X-Kind' => 'clean'], 'body');
+    })(),
+    '/large' => new Response(200, ['Content-Type' => 'application/octet-stream'], str_repeat('0123456789abcdef', 65536)),
+    '/boom' => throw new LogicException('DSN=mysql://root:secret@db'),
+    default => new Response(200, [], 'hello'),
+});
+
+Runtime::boot(new WorkerConfig(DriverType::PhpFpm))->run($handler);

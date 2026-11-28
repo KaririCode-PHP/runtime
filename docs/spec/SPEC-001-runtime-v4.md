@@ -1,0 +1,318 @@
+# SPEC-001 — KaririCode\Runtime
+
+| Field | Value |
+|---|---|
+| Package | `kariricode/runtime` |
+| Version | 4.0.5 |
+| Architecture | ARFA 1.3 — **Level 1 (Structural)**: P1, P4, P5 |
+| Code quality | KaririCode Specification V4.0 |
+| Error codes | RT-9100–9199 |
+| PHP | ^8.4 |
+| Runtime dependencies | PSR only (container, http-message, http-server-handler, log) |
+
+## 1. Overview
+
+Runs one PSR-15 request handler under four execution models without code changes: FrankenPHP worker mode, RoadRunner (http plugin), Swoole, and classic request-per-execution SAPIs (PHP-FPM, CGI, mod_php, FrankenPHP classic mode). Persistent drivers keep the application booted between requests; `RequestSandbox` restores request-scoped state after each request so nothing leaks into the next one.
+
+The runtime declares **ARFA Level 1**: its own code requires P1, P4 and P5. It is the persistent runtime that Level 2 components require, but it does not implement reactive flow composition (P2) or a MAPE-K adaptation loop (P3).
+
+## 2. Architecture
+
+```
+Runtime::boot(config, logger, sandbox, driverFactory)
+  ├─ WorkerConfig::fromEnvironment()  → Environment ($_ENV → $_SERVER → getenv)
+  ├─ DriverType detection             → FRANKENPHP_WORKER | RR_MODE=http | PHP-FPM
+  ├─ isAvailable() before construction → RT-9101 (no fallback)
+  └─ driver->configure(config)
+
+Runtime::run(handler): never
+  └─ driver->serve(handler)            transport loop, returns on stop
+       └─ RequestCycle::run(handle, respondWithServerError)
+            RequestBegin → sandbox.before() → handle()
+              └─ Throwable → PSR-3 error {exception} → RequestFailed → generic 500
+            → account (served, ns) → sandbox.after() [restore all] → RequestEnd
+       gc_collect_cycles()             after the response
+       WorkerConfig::recycleReason()   decision outside the transport callback
+  └─ exit(0)
+```
+
+## 3. Contracts
+
+| Contract | Methods | Notes |
+|---|---|---|
+| `RuntimeDriver` | `static isAvailable()`, `configure()`, `serve(): void`, `metrics()` | `serve()` returns when the worker must stop; `never` implementations remain compatible |
+| `Sandboxable` | `snapshot()`, `restore()` | Public API consumed by other components (e.g. tenancy registry); unchanged |
+| `WorkerLifecycleHook` | `onWorkerEvent(WorkerEvent)` | Failing hooks are logged and skipped |
+
+## 4. Driver Matrix
+
+| Driver | Detection | Loop | Recycle | Failure answer |
+|---|---|---|---|---|
+| FrankenPHP | `frankenphp_handle_request()` + `FRANKENPHP_WORKER` | `while (frankenphp_handle_request($cb))`, `ignore_user_abort(true)` | `break` after response (maxRequests, memoryLimitMb) | SAPI emitter, generic 500 |
+| RoadRunner | `RR_MODE === 'http'` (other modes → RT-9101) | `waitRequest()` until null | `stop()` + continue handshake (maxRequests, memoryLimitMb) | `respond(500)`; malformed payload → 400 |
+| Swoole | never detected (explicit only) | `Server::start()`, `enable_coroutine => false` | native `max_request` (maxRequests only) | `Response::end()` 500 if not yet ended |
+| PHP-FPM | default | one request | php-fpm `pm.max_requests` | SAPI emitter, generic 500 |
+
+## 5. Request Cycle Guarantees
+
+1. `RequestBegin` and `RequestEnd` are emitted once per request, `RequestEnd` even when restoration fails.
+2. Every served request counts toward `requestsServed`, `maxRequests` and `avgRequestMs` (mean over handled + failed).
+3. A handler exception is logged at `error` with the Throwable under the PSR-3 `exception` key, emits `RequestFailed`, and is answered with `{"error":"Internal Server Error"}`. Details never reach the client (CWE-209, OWASP A05:2021).
+4. `RequestSandbox::after()` restores every service, then raises RT-9130 if any failed; the exception ends the worker.
+5. Requests in one process are strictly sequential (precondition of the sandbox; Swoole enforces it with `enable_coroutine => false`).
+
+## 6. Environment Variables
+
+| Variable | Default | Applies to | Parsing |
+|---|---|---|---|
+| `KARIRICODE_RUNTIME_DRIVER` | detected | all | case-insensitive; unknown → RT-9100 |
+| `KARIRICODE_MAX_REQUESTS` | 500 | FrankenPHP, RoadRunner, Swoole | integer; malformed → RT-9102; 0 = never |
+| `KARIRICODE_MEMORY_LIMIT_MB` | 80% of `memory_limit` (0 if -1) | FrankenPHP, RoadRunner | integer; 0 = disabled |
+| `KARIRICODE_WORKERS` | 4 | Swoole | integer ≥ 1 |
+| `KARIRICODE_LISTEN` | `0.0.0.0:8000` | Swoole | `host:port`, `[ipv6]:port`; port 1–65535 |
+| `KARIRICODE_HTTP2` | true | Swoole | true/false, 1/0, on/off, yes/no |
+
+Worker count for other runtimes is configured in the server: Caddyfile `worker { num }`, `.rr.yaml` `pool.num_workers`, `pm.max_children`. Request timeouts likewise belong to the server (Caddy, RoadRunner `supervisor.exec_ttl`, FPM `request_terminate_timeout`).
+
+## 7. Error Model
+
+| Code | Factory | Thrown by | Reaches client |
+|---|---|---|---|
+| RT-9100 | `unknownDriver` | `DriverType::fromEnvironment()` | no (boot) |
+| RT-9101 | `driverUnavailable` | `Runtime::boot()`, `DriverType::autoDetect()` (non-HTTP `RR_MODE`), drivers used outside their SAPI | no (boot) |
+| RT-9102 | `invalidEnvironmentValue` | `Environment::integer()` / `boolean()` | no (boot) |
+| RT-9103 | `missingDependency` | `HttpMessageFactory` without nyholm/psr7 or psr7-server | no (boot) |
+| RT-9130 | `sandboxRestoreFailed` | `RequestSandbox::after()` | no (ends the worker) |
+
+`WorkerConfig` and `ListenAddress` invariants raise `InvalidArgumentException` (value-object construction).
+
+## 8. Lifecycle Events and Observability (P5)
+
+| Event | Value | Emitted |
+|---|---|---|
+| `Started` | `worker.started` | once per worker process (Swoole: per forked worker) |
+| `RequestBegin` | `worker.request_begin` | before each request |
+| `RequestFailed` | `worker.request_failed` | handler threw |
+| `RequestEnd` | `worker.request_end` | after each request, always |
+| `MemoryLimitExceeded` | `worker.memory_limit_exceeded` | memory recycle |
+| `Stopping` | `worker.stopping` | every exit path (recycle, server shutdown) |
+
+PSR-3 records: `error` (handler failure, hook failure, with `exception`), `warning` (malformed RoadRunner payload), `info` (recycle reason, memory, uptime), `debug` (every event). `RuntimeResult` provides handled/failed counts, failure rate, uptime, peak memory and mean duration. Traces and profiles are delegated to hooks and PSR-15 middleware: the package stays free of non-PSR dependencies.
+
+## 9. HTTP Boundary
+
+**Requests.** FrankenPHP and PHP-FPM use `ServerRequestCreator::fromGlobals()`. Swoole arrays are reshaped into `$_SERVER` conventions (uppercase keys, `HTTP_*` headers, `CONTENT_TYPE`/`CONTENT_LENGTH`) and passed to `fromArrays()`, which sets the protocol version and normalises both `$_FILES` layouts; failed uploads become `UploadedFile` objects carrying their error code.
+
+**SAPI emission** (FrankenPHP, PHP-FPM), after laminas-httphandlerrunner:
+
+1. `fromGlobals()` records the output-buffer level and opens a request buffer; stray output is discarded before emission (with `output_buffering=0`, the default without php.ini, one stray byte would otherwise send the headers).
+2. Headers are sent with the status as `header()`'s third argument; the first value replaces, except `Set-Cookie`, which always appends. `http_response_code()` is set last: PHP turns a `Location` response into 302 unless the status is already 201/3xx.
+3. The body streams in 8 KiB chunks after `rewind()`; nothing is sent twice once headers are out.
+
+## 10. Server Configuration
+
+**FrankenPHP (worker mode)** — without the `worker` directive FrankenPHP runs in classic mode and the PHP-FPM driver is used:
+
+```caddyfile
+{
+	frankenphp {
+		worker {
+			file ./public/index.php
+			num 4
+		}
+	}
+}
+
+:8000 {
+	root * public/
+	php_server
+}
+```
+
+**RoadRunner** — RoadRunner sets `RR_MODE=http` for http workers:
+
+```yaml
+version: "3"
+server:
+  command: "php public/index.php"
+http:
+  address: "0.0.0.0:8000"
+  pool:
+    num_workers: 4
+    max_jobs: 500
+```
+
+**Swoole** — `KARIRICODE_RUNTIME_DRIVER=swoole php public/index.php` (listen address, workers and HTTP/2 from §6).
+
+## 11. ARFA 1.3 Principles
+
+| Principle | Status | Evidence |
+|---|---|---|
+| P1 Immutable State | ✅ | readonly value objects; request state restored by `RequestSandbox`; no static state |
+| P2 Reactive Flow Composition | — (L2) | not implemented; not required at L1 |
+| P3 Adaptive Context Awareness | — (L2) | recycling reacts to memory, but is a single rule, not a MAPE-K loop |
+| P4 Protocol Agnosticism | ✅ | PSR-7/15 boundary; drivers are edge adapters; the handler never sees transport types |
+| P5 Continuous Observability | ✅ (logs, metrics, events) | PSR-3 with `exception` key, lifecycle events, `RuntimeResult`; traces/profiles via hooks |
+
+## 12. ARFA 1.3 Errata Compliance (E-001–E-012)
+
+| Erratum | Rule | Status |
+|---|---|---|
+| E-001 | No `toArray`/`fromArray`/`jsonSerialize` | ✅ conformance rule 5 |
+| E-002 | No `set` hooks on readonly properties | ✅ readonly classes have no hooks; the two hooks are `get`-only on non-readonly classes |
+| E-003 | Backed enums only for external contracts | ✅ `DriverType` (env literal), `WorkerEvent` (log/metric labels); `RecycleReason` is pure — rule 7 |
+| E-004 | Named constructors on value objects | ✅ `ListenAddress::fromString`, `SandboxSnapshot::capture`, `WorkerConfig::fromEnvironment`; deviation §13 |
+| E-005 | Documentation criteria C1–C5 | ✅ every file header states role, preconditions, concurrency notes; examples in README; references in ADRs |
+| E-006 | Automated verification | ✅ `composer phpstan`, `composer test`, `composer test-conformance` (+ `test-integration`) — §14 |
+| E-007 | Hooks: computed values only | ✅ `RequestSandbox::$serviceIds`, `RequestCycle::$requestsServed`; time-dependent values stay methods |
+| E-008 | Type taxonomy | ✅ value objects: `WorkerConfig`, `ListenAddress`, `RuntimeResult`, `SandboxSnapshot`, `Environment`; entities with asymmetric visibility: `RequestSandbox`, `RequestCycle` |
+| E-009 | Declared conformance level | ✅ `extra.arfa.level = 1` (4.0.4 declared a non-existent level 3) |
+| E-010 | Canonical version | ✅ ARFA 1.3 / Spec V4.0 |
+| E-011 | PayloadState history | N/A |
+| E-012 | AdaptiveContext budget | N/A |
+
+## 13. Spec V4.0 Checklist → Conformance Suite
+
+| # | Rule | Test (`tests/Conformance/ArfaConformanceTest`) |
+|---|---|---|
+| 1 | `declare(strict_types=1)` everywhere | `testEverySourceFileDeclaresStrictTypes` |
+| 2 | One type per file at its PSR-4 path; valid directory names | `testOneTypePerFileAtItsPsr4Path`, `testEveryDirectoryIsAValidNamespaceSegment` |
+| 3 | Concrete classes are `final` | `testConcreteClassesAreFinal` |
+| 4 | Value objects are `readonly` | `testValueObjectsAreReadonly` |
+| 5 | No serialization antipatterns | `testNoSerializationAntipatterns` |
+| 6 | No `Interface` suffix; no Manager/Helper/Util | `testNamingConventions` |
+| 7 | Backed enums justify E-003 | `testBackedEnumsDocumentTheirE003Justification` |
+| 8 | Section markers exactly 72 columns | `testSectionMarkersAreExactly72Columns` |
+| 9 | Error codes inside RT-9100–9199, message prefix matches code | `testErrorCodesStayInsideTheAllocatedBlock` |
+| 10 | `extra.arfa` declares version 1.3 and level 1 or 2 | `testComposerDeclaresArfaConformance` |
+| 11 | No static (global) state | `testNoStaticMutableState` |
+| 12 | No get/set accessor methods | `testNoAccessorMethods` |
+
+**Documented deviations**
+
+- `Runtime::boot()` is a static constructor with arguments on a non-value object. It is the composition root and the ecosystem's entry point; the private constructor keeps a single construction path.
+- `RuntimeServiceProvider::register()` carries the package's only analysis suppression (structural framework container, ADR-004).
+
+## 14. Quality Gates (measured, PHP 8.4.12)
+
+| Gate | 4.0.4 as delivered | 4.0.5 |
+|---|---|---|
+| `composer install` | fails (`kariricode/framework` not on Packagist) | ok |
+| PHPUnit | 2 errors, 1 skipped test hiding 1 failure | Unit 97 · Integration 5 · Conformance 13 — all green, random order |
+| PHPStan level max | 71 errors (5 dead ignore patterns) | 0 errors on `src` + `tests`, no ignore patterns |
+| php-cs-fixer (house ruleset) | no config | 0 files to fix |
+| `composer validate --strict` | — | valid |
+
+## 15. File Inventory
+
+| Directory | Files | Contents |
+|---|---:|---|
+| `src/Configuration` | 1 | Environment |
+| `src/Contract` | 3 | RuntimeDriver, Sandboxable, WorkerLifecycleHook |
+| `src/Driver` | 4 | FrankenPhpDriver, PhpFpmDriver, RoadRunnerDriver, SwooleDriver |
+| `src/Enum` | 3 | DriverType, RecycleReason, WorkerEvent |
+| `src/Exception` | 1 | RuntimeException |
+| `src/Http` | 1 | HttpMessageFactory |
+| `src/Lifecycle` | 2 | RequestCycle, WorkerLifecycle |
+| `src/Provider` | 2 | RuntimeFactory, RuntimeServiceProvider |
+| `src/Sandbox` | 2 | RequestSandbox, SandboxSnapshot |
+| `src/ValueObject` | 3 | ListenAddress, RuntimeResult, WorkerConfig |
+| `src` | 1 | Runtime |
+| **src total** | **23** | 1,968 lines |
+| `tests` | 30 | Unit (17), Integration (1 + front controller), Conformance (1), fixtures, bootstrap |
+| `docs` | 7 | ADR-001–006, SPEC-001 |
+| root | 9 | README, CHANGELOG, LICENSE, composer.json, phpunit.xml.dist, phpstan.neon, .php-cs-fixer.dist.php, .gitignore, .gitattributes |
+| `stubs` | 1 | FrankenPHP function signature for static analysis |
+
+## 16. Component Errata
+
+### 16.1 History (4.0.2–4.0.4)
+
+| ID | Severity | Defect | Resolution |
+|---|---|---|---|
+| E1 | CRITICAL | `failureRate()` divided by successes | denominator handled + failed |
+| E2 | HIGH | PHP-FPM reported 0 failures | failure flag (superseded by E38) |
+| E3 | HIGH | Swoole read the raw body twice | single read |
+| E4 | HIGH | Swoole files passed raw to PSR-7 | conversion (superseded by E36) |
+| E5 | MEDIUM | unused `RoadRunnerConfig` parameter | removed |
+| E6 | HIGH | message factory built for every driver | lazy creation |
+| E7 | HIGH | `WorkerConfig::fromArray()` (E-001) | `fromEnvironment()` |
+| E8 | MEDIUM | provider typed PSR-11 but called `bind()` | `object` (refined by ADR-004) |
+| E9 | HIGH | error body leaked exception messages | generic body |
+| E10 | HIGH | no memory-based recycling | `memoryLimitMb` (default corrected by E48) |
+| E11 | MEDIUM | static driver map leaked between tests | reset hook (superseded by E45) |
+| E12 | CRITICAL | custom drivers unreachable | key validation (superseded by E45) |
+| E13 | MEDIUM | nullable return on an exhaustive match | non-null |
+| E14 | MEDIUM | IPv6 listen split on the first colon | bracket-aware (completed by E42) |
+| E15 | HIGH | environment read from `$_ENV` only | `$_ENV` → `$_SERVER` → `getenv()` |
+| E16 | LOW | no-op expressions in Swoole driver | removed |
+| E17 | HIGH | dead `RoadRunnerConfig` value object | removed |
+| E18 | HIGH | four unreachable exception factories | removed |
+| E19 | MEDIUM | `WorkerEvent::Reloading` never emitted | removed |
+| E20 | LOW | contract doc referenced a non-existent `flush()` | corrected |
+| E21 | LOW | changelog notes inside docblocks | removed |
+| E22 | DOC | `memoryLimitMb` ignored by Swoole, undocumented | documented |
+
+### 16.2 4.0.5 deep review (measured with a real toolchain)
+
+| ID | Severity | Defect | Resolution |
+|---|---|---|---|
+| E23 | CRITICAL | FrankenPHP never recycled: the callback's `false` is discarded by the SAPI | decision in the loop (ADR-005) |
+| E24 | CRITICAL | Swoole coroutines interleaved requests and corrupted sandbox state | `enable_coroutine => false` (ADR-006) |
+| E25 | CRITICAL | handler exceptions were never logged; docblock claimed stderr | PSR-3 `error` with `exception` |
+| E26 | CRITICAL | provider and runtime used different `RequestSandbox` instances | `RuntimeFactory` passes the container's sandbox |
+| E27 | CRITICAL | Swoole kept only the last `Set-Cookie` | one `header()` call with all values |
+| E28 | HIGH | FrankenPHP detected in classic mode | requires `FRANKENPHP_WORKER` |
+| E29 | HIGH | Swoole detected from the extension (present in FPM images) | explicit selection only |
+| E30 | HIGH | any `RR_MODE` selected the HTTP driver | `=== 'http'`; other modes RT-9101 |
+| E31 | HIGH | RoadRunner sent `(string) $e` with trace; no 400 for malformed payloads | generic 500 via `respond()`, 400, PSR-3 |
+| E32 | HIGH | RoadRunner recycle exited without the stop handshake | `stop()` + continue |
+| E33 | HIGH | `202 Accepted` + `Location` became `302 Found` (measured) | status on every `header()`, set last |
+| E34 | HIGH | stray output lost status/headers with `output_buffering=0` (measured) | request buffer opened by `fromGlobals()` |
+| E35 | HIGH | whole body cast to string; no `headers_sent()` guard | 8 KiB streaming; guard |
+| E36 | HIGH | Swoole: lowercase server params, no protocol version, failed upload → 500, nested uploads dropped | `fromSwoole()` via nyholm `fromArrays()` |
+| E37 | HIGH | Swoole `Started` emitted in the master; metrics clock inherited from it | per-worker state on `workerStart` |
+| E38 | HIGH | PHP-FPM reported 1 handled request before serving (hidden by a skipped test) | shared `RequestCycle` |
+| E39 | HIGH | mean duration divided by successes; failures ignored by `maxRequests` | every served request counts |
+| E40 | HIGH | driver built before `isAvailable()`; FPM availability ignored nyholm; silent fallback | check first, no fallback |
+| E41 | HIGH | `after()` stopped at the first failing restore | restore all, then RT-9130 |
+| E42 | HIGH | IPv6 listen kept brackets and opened an IPv4 socket | `ListenAddress`, `SWOOLE_SOCK_TCP6` |
+| E43 | HIGH | `extra.arfa.level = 3` (ARFA 1.3 defines 1 and 2) | level 1 |
+| E44 | HIGH | package not installable; tooling absent from `require-dev` | resolvable dev dependencies and scripts |
+| E45 | MEDIUM | process-global driver registry | `driverFactory` injection |
+| E46 | MEDIUM | accessor methods `flushCount()`, `registeredServices()`, `sandbox()` | `$cyclesCompleted`, `$serviceIds`, `$sandbox` |
+| E47 | MEDIUM | `requestTimeout` advertised, honoured by no driver | removed |
+| E48 | MEDIUM | 128 MB default equal to PHP's default `memory_limit` | 80% of `memory_limit` |
+| E49 | MEDIUM | lenient parsing (`HTTP2=1` → false, garbage → 0, `ValueError`) | strict `Environment`, RT-9100/9102 |
+| E50 | MEDIUM | `MemoryLimitApproached` fired when the limit was exceeded | `MemoryLimitExceeded` |
+| E51 | LOW | literal double backslash in a log message; OWASP A01 cited for error leaks | fixed; A05:2021 / CWE-209 |
+| E52 | DOC | empty brace-expansion directories and a scratch `tasks/` directory shipped since the original upload | removed; conformance rule 2 |
+| E53 | DOC | Caddyfile example without worker mode; Octane misattribution; unsourced performance multipliers | corrected or removed |
+
+Refuted during review: OpenSwoole incompatibility — v22 keeps the `\Swoole` namespace supported.
+
+## 17. References
+
+- FrankenPHP worker mode — https://github.com/php/frankenphp/blob/main/docs/worker.md
+- FrankenPHP issue #2186 — https://github.com/php/frankenphp/issues/2186
+- Symfony Runtime 7.4 FrankenPHP runner — https://github.com/mttsch/symfony/commit/b81d09db36c9607e222f0f65e26677cac634f15f
+- php-runtime FrankenPHP runner — https://github.com/php-runtime/runtime/pull/178/files
+- RoadRunner quick start — https://github.com/roadrunner-server/docs/blob/master/intro/quick-start.md
+- RoadRunner worker environment — https://docs.roadrunner.dev/docs/php-worker/environment
+- Spiral dispatchers — https://spiral.dev/docs/framework-dispatcher
+- Swoole `enable_coroutine` — https://github.com/swoole/swoole-wiki/blob/master/doc/2.3.51%20-%20enable_coroutine.md
+- quioteframework/worker-swoole — https://github.com/quioteframework/worker-swoole
+- OpenSwoole `Response::header()` — https://openswoole.com/docs/modules/swoole-http-response-header
+- OpenSwoole releases — https://github.com/openswoole/ext-openswoole/releases
+- utopia-php/http PR #258 — https://github.com/utopia-php/http/pull/258
+- PHP `header()` — https://www.php.net/manual/en/function.header.php
+- nyholm/psr7-server — https://github.com/Nyholm/psr7-server
+- laminas-httphandlerrunner — https://github.com/laminas/laminas-httphandlerrunner
+- PSR-3, PSR-7, PSR-11, PSR-15 — https://www.php-fig.org/psr/
+- CWE-209 — https://cwe.mitre.org/data/definitions/209.html
+- OWASP A05:2021 — https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+
+---
+
+*KaririCode\Runtime 4.0.5 — ARFA 1.3 Level 1 · Spec V4.0*
+*© 2025-2026 Walmir Silva. MIT License. Patent Pending.*

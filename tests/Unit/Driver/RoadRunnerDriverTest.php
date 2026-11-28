@@ -1,0 +1,118 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Runtime\Tests\Unit\Driver;
+
+use KaririCode\Runtime\Driver\RoadRunnerDriver;
+use KaririCode\Runtime\Enum\DriverType;
+use KaririCode\Runtime\Enum\WorkerEvent;
+use KaririCode\Runtime\Http\HttpMessageFactory;
+use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
+use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Tests\Fixture\CallbackHandler;
+use KaririCode\Runtime\Tests\Fixture\FakePsr7Worker;
+use KaririCode\Runtime\Tests\Fixture\RecordingHook;
+use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
+use KaririCode\Runtime\ValueObject\WorkerConfig;
+use LogicException;
+use Nyholm\Psr7\Response;
+use Nyholm\Psr7\ServerRequest;
+use PHPUnit\Framework\TestCase;
+use Psr\Log\LogLevel;
+use Spiral\RoadRunner\WorkerInterface;
+use UnexpectedValueException;
+
+final class RoadRunnerDriverTest extends TestCase
+{
+    private RecordingHook $hook;
+
+    private RecordingLogger $logger;
+
+    protected function setUp(): void
+    {
+        $this->hook = new RecordingHook();
+        $this->logger = new RecordingLogger();
+    }
+
+    public function testServesUntilRoadRunnerStopsTheWorker(): void
+    {
+        $fake = new FakePsr7Worker([new ServerRequest('GET', '/a'), new ServerRequest('GET', '/b'), null], $this->createStub(WorkerInterface::class));
+
+        $this->driver($fake, new WorkerConfig(DriverType::RoadRunner, maxRequests: 0))
+            ->serve(new CallbackHandler(static fn () => new Response(200, [], 'ok')));
+
+        $this->assertCount(2, $fake->responses);
+        $this->assertSame(1, $this->hook->count(WorkerEvent::Started));
+        $this->assertSame(1, $this->hook->count(WorkerEvent::Stopping));
+    }
+
+    public function testMalformedPayloadGets400AndServingContinues(): void
+    {
+        $fake = new FakePsr7Worker(
+            [new UnexpectedValueException('bad frame'), new ServerRequest('GET', '/ok'), null],
+            $this->createStub(WorkerInterface::class),
+        );
+
+        $this->driver($fake, new WorkerConfig(DriverType::RoadRunner, maxRequests: 0))
+            ->serve(new CallbackHandler(static fn () => new Response(200)));
+
+        $this->assertSame([400, 200], array_map(static fn ($r) => $r->getStatusCode(), $fake->responses));
+        $this->assertCount(1, $this->logger->recordsAt(LogLevel::WARNING));
+    }
+
+    public function testHandlerFailureAnswersGeneric500WithoutLeakingTheException(): void
+    {
+        // Regression: v4.0.4 sent (string) $exception — trace included — to RoadRunner.
+        $fake = new FakePsr7Worker([new ServerRequest('GET', '/'), null], $this->createStub(WorkerInterface::class));
+
+        $this->driver($fake, new WorkerConfig(DriverType::RoadRunner, maxRequests: 0))
+            ->serve(new CallbackHandler(static fn () => throw new LogicException('password=hunter2')));
+
+        $this->assertCount(1, $fake->responses);
+        $this->assertSame(500, $fake->responses[0]->getStatusCode());
+        $this->assertSame('{"error":"Internal Server Error"}', (string) $fake->responses[0]->getBody());
+        $this->assertCount(1, $this->logger->recordsAt(LogLevel::ERROR));
+    }
+
+    public function testRecyclingUsesTheStopHandshake(): void
+    {
+        // Regression: v4.0.4 broke out and exited without telling RoadRunner.
+        $worker = $this->createMock(WorkerInterface::class);
+        $requests = array_map(static fn (int $i) => new ServerRequest('GET', "/{$i}"), range(1, 5));
+        $fake = new FakePsr7Worker([...$requests, null], $worker);
+        $worker->expects($this->once())->method('stop')->willReturnCallback(static function () use ($fake): void {
+            $fake->stopHandshakeSent = true;
+        });
+
+        $driver = $this->driver($fake, new WorkerConfig(DriverType::RoadRunner, maxRequests: 2));
+        $driver->serve(new CallbackHandler(static fn () => new Response(200)));
+
+        $this->assertCount(2, $fake->responses);
+        $this->assertSame(2, $driver->metrics()->requestsHandled);
+        $this->assertSame(1, $this->hook->count(WorkerEvent::Stopping));
+    }
+
+    public function testOnlyHttpWorkersAreAvailable(): void
+    {
+        $_SERVER['RR_MODE'] = 'jobs';
+
+        try {
+            $this->assertFalse(RoadRunnerDriver::isAvailable());
+            $_SERVER['RR_MODE'] = 'http';
+            $this->assertTrue(RoadRunnerDriver::isAvailable());
+        } finally {
+            unset($_SERVER['RR_MODE']);
+        }
+    }
+
+    private function driver(FakePsr7Worker $fake, WorkerConfig $config): RoadRunnerDriver
+    {
+        $lifecycle = new WorkerLifecycle($this->logger);
+        $lifecycle->addHook($this->hook);
+        $driver = new RoadRunnerDriver(new RequestSandbox(), $lifecycle, new HttpMessageFactory(), $fake);
+        $driver->configure($config);
+
+        return $driver;
+    }
+}

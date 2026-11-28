@@ -1,0 +1,55 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Runtime\Tests\Unit\ValueObject;
+
+use InvalidArgumentException;
+use KaririCode\Runtime\ValueObject\ListenAddress;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\TestCase;
+
+final class ListenAddressTest extends TestCase
+{
+    /**
+     * @return iterable<string, array{string, string, int, bool}>
+     */
+    public static function validAddresses(): iterable
+    {
+        yield 'ipv4 with port' => ['0.0.0.0:8080', '0.0.0.0', 8080, false];
+        yield 'hostname only' => ['localhost', 'localhost', 8000, false];
+        yield 'bracketed ipv6' => ['[::1]:9000', '::1', 9000, true];
+        yield 'bracketed ipv6 without port' => ['[::]', '::', 8000, true];
+        yield 'bare ipv6' => ['::1', '::1', 8000, true];
+    }
+
+    #[DataProvider('validAddresses')]
+    public function testParsesSupportedForms(string $listen, string $host, int $port, bool $isIpv6): void
+    {
+        $address = ListenAddress::fromString($listen);
+
+        $this->assertSame($host, $address->host, 'IPv6 hosts must be stored without brackets');
+        $this->assertSame($port, $address->port);
+        $this->assertSame($isIpv6, $address->isIpv6);
+    }
+
+    /**
+     * @return iterable<string, array{string}>
+     */
+    public static function invalidAddresses(): iterable
+    {
+        yield 'non numeric port' => ['0.0.0.0:http'];
+        yield 'port zero' => ['0.0.0.0:0'];
+        yield 'missing host' => [':8000'];
+        yield 'unterminated ipv6' => ['[::1:8000'];
+        yield 'garbage after ipv6' => ['[::1]8000'];
+    }
+
+    #[DataProvider('invalidAddresses')]
+    public function testRejectsInvalidForms(string $listen): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+
+        ListenAddress::fromString($listen);
+    }
+}

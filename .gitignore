@@ -1,0 +1,12 @@
+/vendor/
+composer.lock
+
+# Tooling caches
+/.phpunit.cache/
+.phpunit.result.cache
+/.php-cs-fixer.cache
+
+# IDE
+/.idea/
+/.vscode/
+*.swp
