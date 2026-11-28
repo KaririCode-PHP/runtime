@@ -4,11 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Unit\ValueObject;
 
-use InvalidArgumentException;
 use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Enum\RecycleReason;
-use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Exception\ConfigurationException;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -46,7 +45,7 @@ final class WorkerConfigTest extends TestCase
     #[DataProvider('invalidArguments')]
     public function testInvariantsAreEnforced(array $arguments): void
     {
-        $this->expectException(InvalidArgumentException::class);
+        $this->expectException(ConfigurationException::class);
 
         new WorkerConfig(DriverType::Swoole, ...$arguments);
     }
@@ -83,8 +82,8 @@ final class WorkerConfigTest extends TestCase
 
     public function testMalformedVariableFailsAtBoot(): void
     {
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionCode(9102);
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionCode(9402);
 
         WorkerConfig::fromEnvironment(new Environment(['KARIRICODE_MAX_REQUESTS' => 'lots']));
     }

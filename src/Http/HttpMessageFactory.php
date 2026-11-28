@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Http;
 
-use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Exception\ConfigurationException;
 use Nyholm\Psr7\Factory\Psr17Factory;
 use Nyholm\Psr7Server\ServerRequestCreator;
 use Psr\Http\Message\ResponseInterface;
@@ -50,12 +50,12 @@ final class HttpMessageFactory
     private int $bufferBaseline;
 
     /**
-     * @throws RuntimeException RT-9103 when nyholm/psr7 is not installed
+     * @throws ConfigurationException RT_9403 when nyholm/psr7 is not installed
      */
     public function __construct()
     {
         if (!self::isAvailable()) {
-            throw RuntimeException::missingDependency('nyholm/psr7', 'PSR-7 messages');
+            throw ConfigurationException::missingDependency('nyholm/psr7', 'PSR-7 messages');
         }
 
         $this->psr17 = new Psr17Factory();
@@ -199,7 +199,7 @@ final class HttpMessageFactory
     private function requestCreator(): ServerRequestCreator
     {
         if (!class_exists(ServerRequestCreator::class)) {
-            throw RuntimeException::missingDependency('nyholm/psr7-server', 'building server requests');
+            throw ConfigurationException::missingDependency('nyholm/psr7-server', 'building server requests');
         }
 
         return $this->requestCreator ??= new ServerRequestCreator(

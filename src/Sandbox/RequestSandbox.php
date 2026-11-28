@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Runtime\Sandbox;
 
 use KaririCode\Runtime\Contract\Sandboxable;
-use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Exception\SandboxException;
 use Throwable;
 
 // ── RequestSandbox ───────────────────────────────────────────────────
@@ -19,7 +19,7 @@ use Throwable;
 // the Swoole driver therefore disables enable_coroutine (ADR-006).
 //
 // after() restores every service even when one fails, then throws
-// RT-9130 naming all failures: a partially restored worker must not
+// RT_9430 naming all failures: a partially restored worker must not
 // serve another request, and the exception ends it.
 // ─────────────────────────────────────────────────────────────────────
 
@@ -69,7 +69,7 @@ final class RequestSandbox
      *
      * @param array<string, SandboxSnapshot> $snapshots
      *
-     * @throws RuntimeException RT-9130 after attempting every restore
+     * @throws SandboxException RT_9430 after attempting every restore
      */
     public function after(array $snapshots): void
     {
@@ -94,7 +94,7 @@ final class RequestSandbox
         ++$this->cyclesCompleted;
 
         if ($firstFailure !== null) {
-            throw RuntimeException::sandboxRestoreFailed($failedIds, $firstFailure);
+            throw SandboxException::restoreFailed($failedIds, $firstFailure);
         }
     }
 }

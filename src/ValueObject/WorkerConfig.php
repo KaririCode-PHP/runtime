@@ -4,10 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\ValueObject;
 
-use InvalidArgumentException;
 use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Enum\RecycleReason;
+use KaririCode\Runtime\Exception\ConfigurationException;
 
 // ── WorkerConfig ─────────────────────────────────────────────────────
 // Immutable worker settings. Each field states which driver honours it;
@@ -37,6 +37,9 @@ final readonly class WorkerConfig
     /** Recycle below PHP's own limit so the worker exits before a fatal. */
     private const int DEFAULT_MEMORY_SHARE_PERCENT = 80;
 
+    /**
+     * @throws ConfigurationException RT_9410 when a count is out of range, RT_9411 when the listen address is malformed
+     */
     public function __construct(
         public DriverType $driver,
         public int $workers = 4,
@@ -46,15 +49,15 @@ final readonly class WorkerConfig
         public int $memoryLimitMb = 0,
     ) {
         if ($workers < 1) {
-            throw new InvalidArgumentException("WorkerConfig: workers must be >= 1, got {$workers}.");
+            throw ConfigurationException::invalidWorkerSetting('workers', 'at least 1', $workers);
         }
 
         if ($maxRequests < 0) {
-            throw new InvalidArgumentException("WorkerConfig: maxRequests must be >= 0, got {$maxRequests}.");
+            throw ConfigurationException::invalidWorkerSetting('maxRequests', '0 or more', $maxRequests);
         }
 
         if ($memoryLimitMb < 0) {
-            throw new InvalidArgumentException("WorkerConfig: memoryLimitMb must be >= 0, got {$memoryLimitMb}.");
+            throw ConfigurationException::invalidWorkerSetting('memoryLimitMb', '0 or more', $memoryLimitMb);
         }
 
         ListenAddress::fromString($listen);
@@ -65,7 +68,7 @@ final readonly class WorkerConfig
      * unset, the threshold defaults to 80% of PHP's memory_limit (0 when
      * memory_limit is -1), so the recycle is reachable under any ini.
      *
-     * @throws \KaririCode\Runtime\Exception\RuntimeException RT-9100/9101/9102
+     * @throws ConfigurationException RT_9400 to RT_9402, RT_9410 or RT_9411
      */
     public static function fromEnvironment(Environment $environment = new Environment()): self
     {

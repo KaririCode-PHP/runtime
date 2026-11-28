@@ -6,7 +6,7 @@ namespace KaririCode\Runtime\Tests\Unit\Lifecycle;
 
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Enum\WorkerEvent;
-use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Exception\SandboxException;
 use KaririCode\Runtime\Lifecycle\RequestCycle;
 use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
 use KaririCode\Runtime\Sandbox\RequestSandbox;
@@ -109,9 +109,9 @@ final class RequestCycleTest extends TestCase
 
         try {
             $this->cycle->run(static function (): void {}, static function (): void {});
-            self::fail('RT-9130 expected');
-        } catch (RuntimeException $exception) {
-            self::assertSame(9130, $exception->getCode());
+            self::fail('RT_9430 expected');
+        } catch (SandboxException $exception) {
+            self::assertSame(9430, $exception->getCode());
         }
 
         self::assertSame(1, $this->hook->count(WorkerEvent::RequestEnd));

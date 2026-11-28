@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Runtime\Tests\Unit\Configuration;
 
 use KaririCode\Runtime\Configuration\Environment;
-use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Exception\ConfigurationException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 
@@ -56,8 +56,8 @@ final class EnvironmentTest extends TestCase
 
     public function testMalformedIntegerIsRejectedInsteadOfBecomingZero(): void
     {
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionCode(9102);
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionCode(9402);
 
         new Environment(['KARIRICODE_WORKERS' => '8 workers'])->integer('KARIRICODE_WORKERS', 4);
     }
@@ -85,8 +85,8 @@ final class EnvironmentTest extends TestCase
 
     public function testMalformedBooleanIsRejected(): void
     {
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionCode(9102);
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionCode(9402);
 
         new Environment(['KARIRICODE_HTTP2' => 'maybe'])->boolean('KARIRICODE_HTTP2', true);
     }

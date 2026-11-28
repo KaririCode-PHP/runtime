@@ -12,7 +12,7 @@ use KaririCode\Runtime\Driver\PhpFpmDriver;
 use KaririCode\Runtime\Driver\RoadRunnerDriver;
 use KaririCode\Runtime\Driver\SwooleDriver;
 use KaririCode\Runtime\Enum\DriverType;
-use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Exception\ConfigurationException;
 use KaririCode\Runtime\Http\HttpMessageFactory;
 use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
 use KaririCode\Runtime\Sandbox\RequestSandbox;
@@ -31,7 +31,7 @@ use Psr\Log\NullLogger;
 //   $runtime->run($kernel);                     // never returns
 //
 // Driver resolution has no silent fallback: a detected or explicit
-// driver whose requirements are missing raises RT-9101 at boot.
+// driver whose requirements are missing raises RT_9401 at boot.
 // Falling back to request-per-process semantics inside FrankenPHP or
 // RoadRunner would speak the wrong protocol to the server.
 //
@@ -70,7 +70,7 @@ final class Runtime
      * @param RequestSandbox $sandbox pass the container's instance so services it registers are isolated
      * @param (Closure(RequestSandbox, WorkerLifecycle): RuntimeDriver)|null $driverFactory custom driver
      *
-     * @throws RuntimeException RT-9100/9101/9102 on configuration or driver problems
+     * @throws ConfigurationException RT_9400, RT_9401 or RT_9402 on configuration or driver problems
      */
     public static function boot(
         ?WorkerConfig $config = null,
@@ -114,7 +114,7 @@ final class Runtime
         };
 
         if (!$isAvailable) {
-            throw RuntimeException::driverUnavailable($type->value, self::requirements($type));
+            throw ConfigurationException::driverUnavailable($type->value, self::requirements($type));
         }
 
         $messageFactory = new HttpMessageFactory();

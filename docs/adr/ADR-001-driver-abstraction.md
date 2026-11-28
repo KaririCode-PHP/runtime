@@ -21,12 +21,12 @@ A silent fallback to the PHP-FPM driver was also unsafe: inside FrankenPHP or Ro
    | Driver | Marker |
    |---|---|
    | FrankenPHP | `frankenphp_handle_request()` **and** `FRANKENPHP_WORKER` (the check Symfony Runtime 7.4 uses) |
-   | RoadRunner | `RR_MODE === 'http'`; any other `RR_MODE` (jobs, grpc, temporal…) raises RT-9101 |
+   | RoadRunner | `RR_MODE === 'http'`; any other `RR_MODE` (jobs, grpc, temporal…) raises RT_9401 |
    | PHP-FPM | everything else |
    | Swoole | never detected — explicit `KARIRICODE_RUNTIME_DRIVER=swoole` only |
 
 3. `isAvailable()` is checked **before** instantiation and covers every requirement, including PHP packages (nyholm/psr7, spiral/roadrunner-http).
-4. No fallback: an unavailable driver, detected or explicit, raises RT-9101 at boot.
+4. No fallback: an unavailable driver, detected or explicit, raises RT_9401 at boot.
 5. Custom drivers are injected with `Runtime::boot(driverFactory: …)`; there is no process-global registry.
 
 ## Alternatives Considered

@@ -6,9 +6,9 @@
 | Version | 4.0.5 |
 | Architecture | ARFA 1.3 — **Level 1 (Structural)**: P1, P4, P5 |
 | Code quality | KaririCode Specification V4.0 |
-| Error codes | RT-9100–9199 |
+| Error codes | RT 9400–9499 (`RtCode`, kariricode/exception) |
 | PHP | ^8.4 |
-| Runtime dependencies | PSR only (container, http-message, http-server-handler, log) |
+| Runtime dependencies | PSR (container, http-message, http-server-handler, log), kariricode/contract (DI ports), kariricode/exception (family bases) |
 
 ## 1. Overview
 
@@ -22,7 +22,7 @@ The runtime declares **ARFA Level 1**: its own code requires P1, P4 and P5. It i
 Runtime::boot(config, logger, sandbox, driverFactory)
   ├─ WorkerConfig::fromEnvironment()  → Environment ($_ENV → $_SERVER → getenv)
   ├─ DriverType detection             → FRANKENPHP_WORKER | RR_MODE=http | PHP-FPM
-  ├─ isAvailable() before construction → RT-9101 (no fallback)
+  ├─ isAvailable() before construction → RT_9401 (no fallback)
   └─ driver->configure(config)
 
 Runtime::run(handler): never
@@ -49,7 +49,7 @@ Runtime::run(handler): never
 | Driver | Detection | Loop | Recycle | Failure answer |
 |---|---|---|---|---|
 | FrankenPHP | `frankenphp_handle_request()` + `FRANKENPHP_WORKER` | `while (frankenphp_handle_request($cb))`, `ignore_user_abort(true)` | `break` after response (maxRequests, memoryLimitMb) | SAPI emitter, generic 500 |
-| RoadRunner | `RR_MODE === 'http'` (other modes → RT-9101) | `waitRequest()` until null | `stop()` + continue handshake (maxRequests, memoryLimitMb) | `respond(500)`; malformed payload → 400 |
+| RoadRunner | `RR_MODE === 'http'` (other modes → RT_9401) | `waitRequest()` until null | `stop()` + continue handshake (maxRequests, memoryLimitMb) | `respond(500)`; malformed payload → 400 |
 | Swoole | never detected (explicit only) | `Server::start()`, `enable_coroutine => false` | native `max_request` (maxRequests only) | `Response::end()` 500 if not yet ended |
 | PHP-FPM | default | one request | php-fpm `pm.max_requests` | SAPI emitter, generic 500 |
 
@@ -58,15 +58,15 @@ Runtime::run(handler): never
 1. `RequestBegin` and `RequestEnd` are emitted once per request, `RequestEnd` even when restoration fails.
 2. Every served request counts toward `requestsServed`, `maxRequests` and `avgRequestMs` (mean over handled + failed).
 3. A handler exception is logged at `error` with the Throwable under the PSR-3 `exception` key, emits `RequestFailed`, and is answered with `{"error":"Internal Server Error"}`. Details never reach the client (CWE-209, OWASP A05:2021).
-4. `RequestSandbox::after()` restores every service, then raises RT-9130 if any failed; the exception ends the worker.
+4. `RequestSandbox::after()` restores every service, then raises RT_9430 if any failed; the exception ends the worker.
 5. Requests in one process are strictly sequential (precondition of the sandbox; Swoole enforces it with `enable_coroutine => false`).
 
 ## 6. Environment Variables
 
 | Variable | Default | Applies to | Parsing |
 |---|---|---|---|
-| `KARIRICODE_RUNTIME_DRIVER` | detected | all | case-insensitive; unknown → RT-9100 |
-| `KARIRICODE_MAX_REQUESTS` | 500 | FrankenPHP, RoadRunner, Swoole | integer; malformed → RT-9102; 0 = never |
+| `KARIRICODE_RUNTIME_DRIVER` | detected | all | case-insensitive; unknown → RT_9400 |
+| `KARIRICODE_MAX_REQUESTS` | 500 | FrankenPHP, RoadRunner, Swoole | integer; malformed → RT_9402; 0 = never |
 | `KARIRICODE_MEMORY_LIMIT_MB` | 80% of `memory_limit` (0 if -1) | FrankenPHP, RoadRunner | integer; 0 = disabled |
 | `KARIRICODE_WORKERS` | 4 | Swoole | integer ≥ 1 |
 | `KARIRICODE_LISTEN` | `0.0.0.0:8000` | Swoole | `host:port`, `[ipv6]:port`; port 1–65535 |
@@ -78,13 +78,16 @@ Worker count for other runtimes is configured in the server: Caddyfile `worker {
 
 | Code | Factory | Thrown by | Reaches client |
 |---|---|---|---|
-| RT-9100 | `unknownDriver` | `DriverType::fromEnvironment()` | no (boot) |
-| RT-9101 | `driverUnavailable` | `Runtime::boot()`, `DriverType::autoDetect()` (non-HTTP `RR_MODE`), drivers used outside their SAPI | no (boot) |
-| RT-9102 | `invalidEnvironmentValue` | `Environment::integer()` / `boolean()` | no (boot) |
-| RT-9103 | `missingDependency` | `HttpMessageFactory` without nyholm/psr7 or psr7-server | no (boot) |
-| RT-9130 | `sandboxRestoreFailed` | `RequestSandbox::after()` | no (ends the worker) |
+| RT_9400 | `ConfigurationException::unknownDriver` | `DriverType::fromEnvironment()` | no (boot) |
+| RT_9401 | `ConfigurationException::driverUnavailable` | `Runtime::boot()`, `DriverType::autoDetect()` (non-HTTP `RR_MODE`), drivers used outside their SAPI | no (boot) |
+| RT_9402 | `ConfigurationException::invalidEnvironmentValue` | `Environment::integer()` / `boolean()` | no (boot) |
+| RT_9403 | `ConfigurationException::missingDependency` | `HttpMessageFactory` without nyholm/psr7 or psr7-server | no (boot) |
+| RT_9410 | `ConfigurationException::invalidWorkerSetting` | `WorkerConfig` constructor | no (boot) |
+| RT_9411 | `ConfigurationException::invalidListenAddress` | `ListenAddress::fromString()` | no (boot) |
+| RT_9420 | `ContainerEntryException::unexpectedType` | `RuntimeFactory` | no (boot) |
+| RT_9430 | `SandboxException::restoreFailed` | `RequestSandbox::after()` | no (ends the worker) |
 
-`WorkerConfig` and `ListenAddress` invariants raise `InvalidArgumentException` (value-object construction).
+Every exception implements the marker `RuntimeException` and extends the kariricode/exception base of one family: Configuration (`ConfigurationException`, an `InvalidArgumentException`), ContainerFailure (`ContainerEntryException`) and Runtime (`SandboxException`). Rejected values stay in `ConfigurationException::$subject` (E-047; ADR-008).
 
 ## 8. Lifecycle Events and Observability (P5)
 
@@ -183,7 +186,7 @@ http:
 | 6 | No `Interface` suffix; no Manager/Helper/Util | `testNamingConventions` |
 | 7 | Backed enums justify E-003 | `testBackedEnumsDocumentTheirE003Justification` |
 | 8 | Section markers exactly 72 columns | `testSectionMarkersAreExactly72Columns` |
-| 9 | Error codes inside RT-9100–9199, message prefix matches code | `testErrorCodesStayInsideTheAllocatedBlock` |
+| 9 | Error codes inside RT 9400–9499, message prefix `[RT_<code>]` | `testErrorCodesStayInsideTheAllocatedBlock` |
 | 10 | `extra.arfa` declares version 1.3 and level 1 or 2 | `testComposerDeclaresArfaConformance` |
 | 11 | No static (global) state | `testNoStaticMutableState` |
 | 12 | No get/set accessor methods | `testNoAccessorMethods` |
@@ -264,7 +267,7 @@ http:
 | E27 | CRITICAL | Swoole kept only the last `Set-Cookie` | one `header()` call with all values |
 | E28 | HIGH | FrankenPHP detected in classic mode | requires `FRANKENPHP_WORKER` |
 | E29 | HIGH | Swoole detected from the extension (present in FPM images) | explicit selection only |
-| E30 | HIGH | any `RR_MODE` selected the HTTP driver | `=== 'http'`; other modes RT-9101 |
+| E30 | HIGH | any `RR_MODE` selected the HTTP driver | `=== 'http'`; other modes RT_9401 |
 | E31 | HIGH | RoadRunner sent `(string) $e` with trace; no 400 for malformed payloads | generic 500 via `respond()`, 400, PSR-3 |
 | E32 | HIGH | RoadRunner recycle exited without the stop handshake | `stop()` + continue |
 | E33 | HIGH | `202 Accepted` + `Location` became `302 Found` (measured) | status on every `header()`, set last |
@@ -275,7 +278,7 @@ http:
 | E38 | HIGH | PHP-FPM reported 1 handled request before serving (hidden by a skipped test) | shared `RequestCycle` |
 | E39 | HIGH | mean duration divided by successes; failures ignored by `maxRequests` | every served request counts |
 | E40 | HIGH | driver built before `isAvailable()`; FPM availability ignored nyholm; silent fallback | check first, no fallback |
-| E41 | HIGH | `after()` stopped at the first failing restore | restore all, then RT-9130 |
+| E41 | HIGH | `after()` stopped at the first failing restore | restore all, then RT_9430 |
 | E42 | HIGH | IPv6 listen kept brackets and opened an IPv4 socket | `ListenAddress`, `SWOOLE_SOCK_TCP6` |
 | E43 | HIGH | `extra.arfa.level = 3` (ARFA 1.3 defines 1 and 2) | level 1 |
 | E44 | HIGH | package not installable; tooling absent from `require-dev` | resolvable dev dependencies and scripts |
@@ -283,7 +286,7 @@ http:
 | E46 | MEDIUM | accessor methods `flushCount()`, `registeredServices()`, `sandbox()` | `$cyclesCompleted`, `$serviceIds`, `$sandbox` |
 | E47 | MEDIUM | `requestTimeout` advertised, honoured by no driver | removed |
 | E48 | MEDIUM | 128 MB default equal to PHP's default `memory_limit` | 80% of `memory_limit` |
-| E49 | MEDIUM | lenient parsing (`HTTP2=1` → false, garbage → 0, `ValueError`) | strict `Environment`, RT-9100/9102 |
+| E49 | MEDIUM | lenient parsing (`HTTP2=1` → false, garbage → 0, `ValueError`) | strict `Environment`, RT_9400/RT_9402 |
 | E50 | MEDIUM | `MemoryLimitApproached` fired when the limit was exceeded | `MemoryLimitExceeded` |
 | E51 | LOW | literal double backslash in a log message; OWASP A01 cited for error leaks | fixed; A05:2021 / CWE-209 |
 | E52 | DOC | empty brace-expansion directories and a scratch `tasks/` directory shipped since the original upload | removed; conformance rule 2 |

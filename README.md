@@ -58,7 +58,7 @@ The same file serves every runtime. Server configuration examples (worker-mode C
 | Swoole | only when selected: `KARIRICODE_RUNTIME_DRIVER=swoole` | native `max_request` |
 | PHP-FPM | otherwise — also FrankenPHP classic mode, CGI, mod_php | php-fpm `pm.max_requests` |
 
-There is no silent fallback: a detected or explicit driver whose requirements are missing fails at boot with **RT-9101** and a message naming what is missing. A RoadRunner worker started for another plugin (`RR_MODE=jobs`, `grpc`…) is rejected the same way. Swoole is never auto-detected because the extension is often loaded in FPM images.
+There is no silent fallback: a detected or explicit driver whose requirements are missing fails at boot with **RT_9401** and a message naming what is missing. A RoadRunner worker started for another plugin (`RR_MODE=jobs`, `grpc`…) is rejected the same way. Swoole is never auto-detected because the extension is often loaded in FPM images.
 
 ## 5. RequestSandbox — Per-Request State Isolation
 
@@ -88,7 +88,7 @@ final class TenantContext implements Sandboxable
 }
 ```
 
-Snapshot only request state (tenant, identity, locale), not caches or connection pools meant to persist. If any `restore()` fails, every other service is still restored and the worker ends with RT-9130. Requests in one process run strictly one at a time; under Swoole this is why coroutines are disabled ([ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md)).
+Snapshot only request state (tenant, identity, locale), not caches or connection pools meant to persist. If any `restore()` fails, every other service is still restored and the worker ends with RT_9430. Requests in one process run strictly one at a time; under Swoole this is why coroutines are disabled ([ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md)).
 
 ## 6. Lifecycle Hooks and Observability
 
@@ -144,17 +144,22 @@ $runtime = Runtime::boot(
 | `KARIRICODE_LISTEN` | `0.0.0.0:8000` | Swoole (`host:port`, `[ipv6]:port`) |
 | `KARIRICODE_HTTP2` | true | Swoole |
 
-Malformed values fail at boot (RT-9102) instead of silently becoming defaults. Worker counts and request timeouts for FrankenPHP, RoadRunner and PHP-FPM belong to the server configuration.
+Malformed values fail at boot (RT_9402) instead of silently becoming defaults. Worker counts and request timeouts for FrankenPHP, RoadRunner and PHP-FPM belong to the server configuration.
 
 ## 10. Error Codes
 
-| Code | Meaning |
-|---|---|
-| RT-9100 | `KARIRICODE_RUNTIME_DRIVER` names no driver |
-| RT-9101 | driver requirements not met (SAPI marker, extension or package) |
-| RT-9102 | malformed runtime environment variable |
-| RT-9103 | nyholm/psr7 or nyholm/psr7-server missing |
-| RT-9130 | request state could not be restored; the worker ends |
+Every exception implements `KaririCode\Runtime\Exception\RuntimeException`, carries an `RtCode` case in `$errorCode` (block 9400–9499 of the ecosystem registry) and extends the kariricode/exception base of one family ([ADR-008](docs/adr/ADR-008-exceptions-on-the-family-bases.md)). Messages start with `[RT_<code>]`; a rejected value stays in `$subject`, out of the message.
+
+| Code | Exception | Meaning |
+|---|---|---|
+| RT_9400 | `ConfigurationException` | `KARIRICODE_RUNTIME_DRIVER` names no driver |
+| RT_9401 | `ConfigurationException` | driver requirements not met (SAPI marker, extension or package) |
+| RT_9402 | `ConfigurationException` | malformed runtime environment variable |
+| RT_9403 | `ConfigurationException` | nyholm/psr7 or nyholm/psr7-server missing |
+| RT_9410 | `ConfigurationException` | worker setting out of range |
+| RT_9411 | `ConfigurationException` | malformed listen address |
+| RT_9420 | `ContainerEntryException` | a container entry `RuntimeFactory` reads has the wrong type |
+| RT_9430 | `SandboxException` | request state could not be restored; the worker ends |
 
 ## 11. Ecosystem Position
 
@@ -166,7 +171,7 @@ kariricode/runtime ── PSR-7 / PSR-15 boundary (nyholm), PSR-3 logging, PSR-1
 FrankenPHP · RoadRunner · Swoole · PHP-FPM
 ```
 
-Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)). The runtime depends only on PSR packages and kariricode/contract.
+Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)). The runtime depends only on PSR packages, kariricode/contract and kariricode/exception.
 
 ## 12. Architecture and Quality Gates
 
@@ -177,7 +182,7 @@ src/
 ├── Contract/              RuntimeDriver, Sandboxable, WorkerLifecycleHook
 ├── Driver/                FrankenPhp, RoadRunner, Swoole, PhpFpm (transport only)
 ├── Enum/                  DriverType, WorkerEvent, RecycleReason
-├── Exception/             RuntimeException (RT-9100–9199)
+├── Exception/             RtCode, RuntimeException (marker), Configuration-, ContainerEntry-, SandboxException
 ├── Http/                  HttpMessageFactory (PSR-7 conversion, SAPI emitter)
 ├── Lifecycle/             RequestCycle (shared request bracket), WorkerLifecycle
 ├── Provider/              RuntimeFactory (PSR-11), RuntimeServiceProvider

@@ -22,6 +22,7 @@
     "require": {
         "php": "^8.4",
         "kariricode/contract": "^2.11",
+        "kariricode/exception": "^2.0.2",
         "psr/container": "^2.0",
         "psr/http-message": "^2.0",
         "psr/http-server-handler": "^1.0",
@@ -96,7 +97,8 @@
                 "version": "5.0",
                 "level": 2
             },
-            "spec": "4.3.3"
+            "spec": "4.3.3",
+            "error-code-range": "RT 9400–9499"
         },
         "branch-alias": {
             "dev-main": "4.x-dev"

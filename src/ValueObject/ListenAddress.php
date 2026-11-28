@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\ValueObject;
 
-use InvalidArgumentException;
+use KaririCode\Runtime\Exception\ConfigurationException;
 
 // ── ListenAddress ────────────────────────────────────────────────────
 // A validated bind address for servers the runtime starts itself
@@ -30,7 +30,7 @@ final readonly class ListenAddress
     ) {}
 
     /**
-     * @throws InvalidArgumentException when the host is empty or the port is not in 1–65535
+     * @throws ConfigurationException RT_9411 when the host is missing or the port is not in 1–65535
      */
     public static function fromString(string $listen): self
     {
@@ -40,13 +40,13 @@ final readonly class ListenAddress
             $closingBracket = strpos($listen, ']');
 
             if ($closingBracket === false) {
-                throw new InvalidArgumentException("ListenAddress: unterminated IPv6 literal in '{$listen}'.");
+                throw ConfigurationException::invalidListenAddress('unterminated IPv6 literal', $listen);
             }
 
             $rest = substr($listen, $closingBracket + 1);
 
             if ($rest !== '' && !str_starts_with($rest, ':')) {
-                throw new InvalidArgumentException("ListenAddress: unexpected '{$rest}' after IPv6 literal.");
+                throw ConfigurationException::invalidListenAddress('unexpected text after the IPv6 literal', $listen);
             }
 
             return self::build($listen, substr($listen, 1, $closingBracket - 1), substr($rest, 1), true);
@@ -68,7 +68,7 @@ final readonly class ListenAddress
     private static function build(string $listen, string $host, string $port, bool $isIpv6): self
     {
         if ($host === '') {
-            throw new InvalidArgumentException("ListenAddress: missing host in '{$listen}'.");
+            throw ConfigurationException::invalidListenAddress('missing host', $listen);
         }
 
         if ($port === '') {
@@ -78,7 +78,7 @@ final readonly class ListenAddress
         $number = filter_var($port, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]]);
 
         if ($number === false) {
-            throw new InvalidArgumentException("ListenAddress: port must be 1–65535, got '{$port}'.");
+            throw ConfigurationException::invalidListenAddress('the port must be an integer from 1 to 65535', $listen);
         }
 
         return new self($host, $number, $isIpv6);

@@ -6,7 +6,7 @@ namespace KaririCode\Runtime\Tests\Unit\Enum;
 
 use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Enum\DriverType;
-use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Exception\ConfigurationException;
 use PHPUnit\Framework\TestCase;
 
 final class DriverTypeTest extends TestCase
@@ -21,8 +21,8 @@ final class DriverTypeTest extends TestCase
 
     public function testUnknownDriverRaisesCodedError(): void
     {
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionCode(9100);
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionCode(9400);
 
         DriverType::fromEnvironment(new Environment(['KARIRICODE_RUNTIME_DRIVER' => 'fpm']));
     }
@@ -55,8 +55,8 @@ final class DriverTypeTest extends TestCase
 
     public function testNonHttpRoadRunnerWorkerIsRejected(): void
     {
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionCode(9101);
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionCode(9401);
 
         DriverType::autoDetect(new Environment(['RR_MODE' => 'jobs']));
     }

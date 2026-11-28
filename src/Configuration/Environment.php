@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Configuration;
 
-use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Exception\ConfigurationException;
 
 // ── Environment ──────────────────────────────────────────────────────
 // Single source of truth for environment lookups used by the runtime.
@@ -15,7 +15,7 @@ use KaririCode\Runtime\Exception\RuntimeException;
 // values injected by the process manager.
 //
 // Parsing is strict: a variable that is set but malformed raises
-// RT-9102 instead of silently degrading to a default. Misconfiguration
+// RT_9402 instead of silently degrading to a default. Misconfiguration
 // surfaces at boot, not as surprising behaviour in production.
 //
 // Tests (and embedders) can pass an explicit variable map; the process
@@ -64,7 +64,7 @@ final readonly class Environment
         }
 
         return filter_var(trim($value), FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE)
-            ?? throw RuntimeException::invalidEnvironmentValue($name, $value, 'an integer');
+            ?? throw ConfigurationException::invalidEnvironmentValue($name, $value, 'an integer');
     }
 
     public function boolean(string $name, bool $default): bool
@@ -76,7 +76,7 @@ final readonly class Environment
         }
 
         return filter_var(trim($value), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
-            ?? throw RuntimeException::invalidEnvironmentValue(
+            ?? throw ConfigurationException::invalidEnvironmentValue(
                 $name,
                 $value,
                 'a boolean (true/false, 1/0, on/off, yes/no)',

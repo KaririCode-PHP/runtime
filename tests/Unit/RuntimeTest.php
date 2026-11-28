@@ -6,7 +6,7 @@ namespace KaririCode\Runtime\Tests\Unit;
 
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Enum\WorkerEvent;
-use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Exception\ConfigurationException;
 use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
 use KaririCode\Runtime\Runtime;
 use KaririCode\Runtime\Sandbox\RequestSandbox;
@@ -63,16 +63,16 @@ final class RuntimeTest extends TestCase
     {
         // Not in FrankenPHP worker mode (no FRANKENPHP_WORKER): falling back to
         // request-per-process semantics would speak the wrong protocol.
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionCode(9101);
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionCode(9401);
 
         Runtime::boot(new WorkerConfig(DriverType::FrankenPhp));
     }
 
     public function testRoadRunnerRequiresItsHttpMode(): void
     {
-        $this->expectException(RuntimeException::class);
-        $this->expectExceptionCode(9101);
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionCode(9401);
 
         Runtime::boot(new WorkerConfig(DriverType::RoadRunner));
     }

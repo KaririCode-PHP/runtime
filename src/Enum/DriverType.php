@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Runtime\Enum;
 
 use KaririCode\Runtime\Configuration\Environment;
-use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Exception\ConfigurationException;
 
 // ── DriverType ───────────────────────────────────────────────────────
 // Identifies the worker runtime.
@@ -38,8 +38,8 @@ enum DriverType: string
      * Resolves KARIRICODE_RUNTIME_DRIVER (case-insensitive), falling back
      * to detection when it is unset or blank.
      *
-     * @throws RuntimeException RT-9100 when the value names no driver
-     * @throws RuntimeException RT-9101 when RR_MODE names a non-HTTP worker
+     * @throws ConfigurationException RT_9400 when the value names no driver
+     * @throws ConfigurationException RT_9401 when RR_MODE names a non-HTTP worker
      */
     public static function fromEnvironment(Environment $environment = new Environment()): self
     {
@@ -50,11 +50,11 @@ enum DriverType: string
         }
 
         return self::tryFrom(strtolower(trim($value)))
-            ?? throw RuntimeException::unknownDriver($value);
+            ?? throw ConfigurationException::unknownDriver($value);
     }
 
     /**
-     * @throws RuntimeException RT-9101 when RR_MODE names a non-HTTP worker
+     * @throws ConfigurationException RT_9401 when RR_MODE names a non-HTTP worker
      */
     public static function autoDetect(Environment $environment = new Environment()): self
     {
@@ -67,9 +67,9 @@ enum DriverType: string
         if ($roadRunnerMode !== null) {
             return $roadRunnerMode === 'http'
                 ? self::RoadRunner
-                : throw RuntimeException::driverUnavailable(
+                : throw ConfigurationException::driverUnavailable(
                     self::RoadRunner->value,
-                    "RR_MODE='{$roadRunnerMode}' is not an HTTP worker; this runtime serves the http plugin only",
+                    'an HTTP worker (RR_MODE=http); this runtime serves the http plugin only',
                 );
         }
 

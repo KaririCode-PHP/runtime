@@ -9,7 +9,7 @@ In a persistent worker, services survive across requests. State mutated by reque
 ## Decision
 
 1. Services with request-scoped state implement `Contract\Sandboxable` (`snapshot()`, `restore()`); `RequestSandbox` captures every registered service before a request and restores it after.
-2. **Restore-all-then-throw:** `after()` attempts every restore even when one fails, then raises RT-9130 naming every failed service. The exception ends the worker; a partially restored process must not serve again.
+2. **Restore-all-then-throw:** `after()` attempts every restore even when one fails, then raises RT_9430 naming every failed service. The exception ends the worker; a partially restored process must not serve again.
 3. **One instance per worker:** the sandbox used by the runtime is the one the application registers services in. `RuntimeFactory` and `RuntimeServiceProvider` pass the container's instance to `Runtime::boot()` (ADR-004).
 4. **Sequential precondition:** snapshots are process-global, so requests in one process must run strictly one after another. The Swoole driver disables `enable_coroutine` (ADR-006).
 5. Garbage collection is not the sandbox's concern: persistent drivers call `gc_collect_cycles()` after each response is sent (ADR-005).

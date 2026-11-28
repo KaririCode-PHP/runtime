@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Unit\Sandbox;
 
-use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Exception\SandboxException;
 use KaririCode\Runtime\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\StatefulService;
 use PHPUnit\Framework\TestCase;
@@ -40,10 +40,11 @@ final class RequestSandboxTest extends TestCase
 
         try {
             $sandbox->after($snapshots);
-            self::fail('RT-9130 expected');
-        } catch (RuntimeException $exception) {
-            self::assertSame(9130, $exception->getCode());
-            self::assertStringContainsString("'broken'", $exception->getMessage());
+            self::fail('RT_9430 expected');
+        } catch (SandboxException $exception) {
+            self::assertSame(9430, $exception->getCode());
+            self::assertSame(['broken'], $exception->serviceIds);
+            self::assertStringContainsString('"broken"', $exception->getMessage());
             self::assertNotNull($exception->getPrevious());
         }
 

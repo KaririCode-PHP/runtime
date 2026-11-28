@@ -5,12 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\Runtime\Tests\Unit\Provider;
 
 use KaririCode\Runtime\Enum\DriverType;
+use KaririCode\Runtime\Exception\ContainerEntryException;
 use KaririCode\Runtime\Provider\RuntimeFactory;
 use KaririCode\Runtime\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\InMemoryContainer;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use PHPUnit\Framework\TestCase;
-use UnexpectedValueException;
 
 final class RuntimeFactoryTest extends TestCase
 {
@@ -45,7 +45,8 @@ final class RuntimeFactoryTest extends TestCase
         $container = new InMemoryContainer();
         $container->set(WorkerConfig::class, 'not a config');
 
-        $this->expectException(UnexpectedValueException::class);
+        $this->expectException(ContainerEntryException::class);
+        $this->expectExceptionCode(9420);
 
         (new RuntimeFactory())($container);
     }

@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Unit\ValueObject;
 
-use InvalidArgumentException;
+use KaririCode\Runtime\Exception\ConfigurationException;
+use KaririCode\Runtime\Exception\RtCode;
 use KaririCode\Runtime\ValueObject\ListenAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
@@ -48,8 +49,12 @@ final class ListenAddressTest extends TestCase
     #[DataProvider('invalidAddresses')]
     public function testRejectsInvalidForms(string $listen): void
     {
-        $this->expectException(InvalidArgumentException::class);
-
-        ListenAddress::fromString($listen);
+        try {
+            ListenAddress::fromString($listen);
+            self::fail('RT_9411 expected');
+        } catch (ConfigurationException $exception) {
+            self::assertSame(RtCode::InvalidListenAddress, $exception->errorCode);
+            self::assertSame($listen, $exception->subject);
+        }
     }
 }

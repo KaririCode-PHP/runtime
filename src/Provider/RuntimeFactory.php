@@ -4,13 +4,13 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Provider;
 
+use KaririCode\Runtime\Exception\ContainerEntryException;
 use KaririCode\Runtime\Runtime;
 use KaririCode\Runtime\Sandbox\RequestSandbox;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;
 use Psr\Log\NullLogger;
-use UnexpectedValueException;
 
 // ── RuntimeFactory ───────────────────────────────────────────────────
 // PSR-11 factory for Runtime: works with any container, no framework
@@ -46,9 +46,7 @@ final class RuntimeFactory
         $service = $container->get($id);
 
         if (!$service instanceof $id) {
-            throw new UnexpectedValueException(
-                sprintf('Container entry %s resolved to %s.', $id, get_debug_type($service)),
-            );
+            throw ContainerEntryException::unexpectedType($id, get_debug_type($service));
         }
 
         return $service;

@@ -8,7 +8,7 @@ use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Contract\RuntimeDriver;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Enum\WorkerEvent;
-use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Exception\ConfigurationException;
 use KaririCode\Runtime\Http\HttpMessageFactory;
 use KaririCode\Runtime\Lifecycle\RequestCycle;
 use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
@@ -69,7 +69,7 @@ final class FrankenPhpDriver implements RuntimeDriver
     public function serve(RequestHandlerInterface $handler): void
     {
         if (!function_exists('frankenphp_handle_request')) {
-            throw RuntimeException::driverUnavailable(
+            throw ConfigurationException::driverUnavailable(
                 DriverType::FrankenPhp->value,
                 'the FrankenPHP SAPI (frankenphp_handle_request() is undefined)',
             );

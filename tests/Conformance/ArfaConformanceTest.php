@@ -6,7 +6,11 @@ namespace KaririCode\Runtime\Tests\Conformance;
 
 use BackedEnum;
 use FilesystemIterator;
+use KaririCode\Runtime\Exception\ConfigurationException;
+use KaririCode\Runtime\Exception\ContainerEntryException;
+use KaririCode\Runtime\Exception\RtCode;
 use KaririCode\Runtime\Exception\RuntimeException;
+use KaririCode\Runtime\Exception\SandboxException;
 use PHPUnit\Framework\TestCase;
 use RecursiveDirectoryIterator;
 use RecursiveIteratorIterator;
@@ -144,18 +148,23 @@ final class ArfaConformanceTest extends TestCase
 
     public function testErrorCodesStayInsideTheAllocatedBlock(): void
     {
-        $reflection = new ReflectionClass(RuntimeException::class);
-        $factories = $reflection->getMethods(ReflectionMethod::IS_STATIC);
-        self::assertNotEmpty($factories);
+        $block = RtCode::block();
 
-        foreach ($factories as $factory) {
-            $exception = $factory->invokeArgs(null, self::syntheticArguments($factory));
-            self::assertInstanceOf(RuntimeException::class, $exception);
+        foreach ([ConfigurationException::class, ContainerEntryException::class, SandboxException::class] as $class) {
+            $factories = array_filter(
+                (new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC),
+                static fn(ReflectionMethod $method): bool => $method->isStatic() && $method->getDeclaringClass()->getName() === $class,
+            );
+            self::assertNotEmpty($factories, $class);
 
-            $code = $exception->getCode();
-            self::assertGreaterThanOrEqual(9100, $code, $factory->getName());
-            self::assertLessThanOrEqual(9199, $code, $factory->getName());
-            self::assertStringStartsWith("RT-{$code}: ", $exception->getMessage(), $factory->getName());
+            foreach ($factories as $factory) {
+                $exception = $factory->invokeArgs(null, self::syntheticArguments($factory));
+                self::assertInstanceOf(RuntimeException::class, $exception);
+
+                $code = $exception->getCode();
+                self::assertTrue($block->contains($code), $factory->getName());
+                self::assertStringStartsWith("[RT_{$code}] ", $exception->getMessage(), $factory->getName());
+            }
         }
     }
 

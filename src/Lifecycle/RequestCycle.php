@@ -23,7 +23,7 @@ use Throwable;
 // runtimes: every served request, successful or failed, counts toward
 // maxRequests and toward the average duration.
 //
-// RequestEnd is emitted even when sandbox.after() throws RT-9130; the
+// RequestEnd is emitted even when sandbox.after() throws RT_9430; the
 // exception still propagates and ends the worker.
 // ─────────────────────────────────────────────────────────────────────
 
@@ -53,7 +53,7 @@ final class RequestCycle
      * @param Closure(): void $handle converts, dispatches and writes the response
      * @param Closure(): void $respondWithServerError writes a generic 500 without leaking details
      *
-     * @throws \KaririCode\Runtime\Exception\RuntimeException RT-9130 when state restoration fails
+     * @throws \KaririCode\Runtime\Exception\SandboxException RT_9430 when state restoration fails
      */
     public function run(Closure $handle, Closure $respondWithServerError): void
     {

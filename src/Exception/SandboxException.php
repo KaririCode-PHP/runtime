@@ -1,0 +1,69 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Runtime\Exception;
+
+use KaririCode\Exception\RuntimeException as RuntimeBase;
+use Throwable;
+
+// ── Exception: SandboxException ──────────────────────────────────────
+// Request state that could not be restored (9430–9439).
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Ends the worker after a request whose state could not be restored:
+ * `RequestSandbox::after()` restores every registered service, then
+ * raises this exception naming each one whose `restore()` failed, so the
+ * next request never sees the previous one's state (ADR-002).
+ *
+ * Preconditions: built only through its named constructor, with at least
+ * one service identifier; identifiers come from the application's
+ * registrations.
+ *
+ * Thread-safety: immutable once built.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     try {
+ *         $sandbox->after();
+ *     } catch (SandboxException $e) {
+ *         $logger->critical($e->getMessage(), ['services' => $e->serviceIds, 'exception' => $e->getPrevious()]);
+ *     }
+ *
+ * References: ADR-002, ADR-008; Spec V4.3.3 §8.4 (Runtime family). ARFA
+ * 1.3 P5: coded failures.
+ *
+ * @see https://github.com/KaririCode-PHP/exception/blob/main/README.md
+ */
+final class SandboxException extends RuntimeBase implements RuntimeException
+{
+    /** @var list<string> every service whose restore() failed, in registration order */
+    public readonly array $serviceIds;
+
+    /**
+     * @param list<string> $serviceIds
+     */
+    private function __construct(array $serviceIds, string $message, Throwable $previous)
+    {
+        parent::__construct(RtCode::SandboxRestoreFailed, $message, $previous);
+        $this->serviceIds = $serviceIds;
+    }
+
+    /**
+     * @param list<string> $serviceIds every service whose restore() failed
+     * @param Throwable $firstFailure kept as the previous exception
+     */
+    public static function restoreFailed(array $serviceIds, Throwable $firstFailure): self
+    {
+        $services = implode(', ', array_map(self::quote(...), $serviceIds));
+
+        return new self(
+            serviceIds: $serviceIds,
+            message: "RequestSandbox could not restore {$services}; the first failure is the previous exception",
+            previous: $firstFailure,
+        );
+    }
+}
