@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace KaririCode\Runtime\Provider;
 
 use Closure;
+use KaririCode\Contract\DI\BindableContainer;
+use KaririCode\Contract\DI\ServiceProvider;
 use KaririCode\Runtime\Runtime;
 use KaririCode\Runtime\Sandbox\RequestSandbox;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
@@ -14,28 +16,28 @@ use Psr\Container\ContainerInterface;
 // Registers the runtime in the KaririCode framework container.
 //
 // The framework is not a dependency of this package (it depends on
-// the runtime, not the reverse), so the container is received as
-// `object` and must provide bind(string $id, Closure $factory,
-// bool $singleton) and pass a PSR-11 container to factories. That
-// structural assumption is the only untyped call in the package and is
-// documented in ADR-004. Containers of other frameworks should use
-// RuntimeFactory directly.
+// the runtime, not the reverse): the provider implements the
+// ServiceProvider port of kariricode/contract and binds into any
+// BindableContainer, such as kariricode/dependency-injection's, which
+// passes itself (a PSR-11 container) to the factories (ADR-004).
+// Containers of other frameworks should use RuntimeFactory directly.
 //
 // RequestSandbox is bound once and the Runtime binding reuses it, so a
 // service registered through the container is the one restored after
 // each request.
 // ─────────────────────────────────────────────────────────────────────
 
-final class RuntimeServiceProvider
+final class RuntimeServiceProvider implements ServiceProvider
 {
-    public function register(object $container): void
+    #[\Override]
+    public function register(BindableContainer $container): void
     {
         foreach ($this->bindings() as $id => $factory) {
-            // @phpstan-ignore method.notFound (framework container, structural contract — ADR-004)
             $container->bind($id, $factory, singleton: true);
         }
     }
 
+    #[\Override]
     public function boot(): void
     {
         // Nothing to boot eagerly: Runtime::run() is invoked explicitly

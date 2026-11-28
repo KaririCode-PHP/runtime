@@ -191,7 +191,7 @@ http:
 **Documented deviations**
 
 - `Runtime::boot()` is a static constructor with arguments on a non-value object. It is the composition root and the ecosystem's entry point; the private constructor keeps a single construction path.
-- `RuntimeServiceProvider::register()` carries the package's only analysis suppression (structural framework container, ADR-004).
+- `RuntimeServiceProvider` implements the `ServiceProvider` port of kariricode/contract and registers into a `BindableContainer` (ADR-004).
 
 ## 14. Quality Gates (measured, PHP 8.4.12)
 

@@ -120,7 +120,7 @@ use KaririCode\Runtime\Provider\RuntimeServiceProvider;
 // Any PSR-11 container: the factory reuses the container's RequestSandbox
 $runtime = (new RuntimeFactory())($container);
 
-// KaririCode framework container
+// Any BindableContainer of kariricode/contract, such as kariricode/dependency-injection's
 (new RuntimeServiceProvider())->register($container);
 ```
 
@@ -166,7 +166,7 @@ kariricode/runtime ── PSR-7 / PSR-15 boundary (nyholm), PSR-3 logging, PSR-1
 FrankenPHP · RoadRunner · Swoole · PHP-FPM
 ```
 
-Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)). The runtime depends only on PSR packages.
+Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)). The runtime depends only on PSR packages and kariricode/contract.
 
 ## 12. Architecture and Quality Gates
 

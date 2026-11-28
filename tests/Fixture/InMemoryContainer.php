@@ -4,17 +4,18 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Fixture;
 
-use Closure;
+use KaririCode\Contract\DI\BindableContainer;
 use Psr\Container\ContainerInterface;
 use RuntimeException;
 
 /**
- * Minimal container with the structural API RuntimeServiceProvider
- * expects (bind with a singleton flag) plus PSR-11 resolution.
+ * Minimal BindableContainer (kariricode/contract) that is also a PSR-11
+ * container and passes itself to factories, as
+ * kariricode/dependency-injection does.
  */
-final class InMemoryContainer implements ContainerInterface
+final class InMemoryContainer implements BindableContainer, ContainerInterface
 {
-    /** @var array<string, Closure> */
+    /** @var array<string, callable> */
     private array $factories = [];
 
     /** @var array<string, mixed> */
@@ -23,17 +24,29 @@ final class InMemoryContainer implements ContainerInterface
     /** @var array<string, bool> */
     public array $singletons = [];
 
-    public function bind(string $id, Closure $factory, bool $singleton = false): void
+    #[\Override]
+    public function bind(string $abstract, callable|string|null $concrete, bool $singleton = false): void
     {
-        $this->factories[$id] = $factory;
-        $this->singletons[$id] = $singleton;
+        if (!is_callable($concrete)) {
+            throw new RuntimeException("Only callable factories are supported, not the one bound to {$abstract}");
+        }
+
+        $this->factories[$abstract] = $concrete;
+        $this->singletons[$abstract] = $singleton;
+    }
+
+    #[\Override]
+    public function instance(string $abstract, mixed $value): void
+    {
+        $this->instances[$abstract] = $value;
     }
 
     public function set(string $id, mixed $instance): void
     {
-        $this->instances[$id] = $instance;
+        $this->instance($id, $instance);
     }
 
+    #[\Override]
     public function get(string $id): mixed
     {
         if (array_key_exists($id, $this->instances)) {
@@ -50,6 +63,7 @@ final class InMemoryContainer implements ContainerInterface
         return $instance;
     }
 
+    #[\Override]
     public function has(string $id): bool
     {
         return array_key_exists($id, $this->instances) || isset($this->factories[$id]);
