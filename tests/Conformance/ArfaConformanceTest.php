@@ -55,6 +55,16 @@ final class ArfaConformanceTest extends TestCase
     /** Where PSR-7 and PSR-15 types may appear: the transport side of ARFA 1.3 P4. */
     private const string HTTP_SIDE = '#^(Driver/|Http/|Contract/RuntimeDriver\.php\z|Runtime\.php\z)#';
 
+    private const array ADR_SECTIONS = [
+        '## Status',
+        '## Date',
+        '## Context',
+        '## Decision',
+        '## Consequences',
+        '## Alternatives Considered',
+        '## References',
+    ];
+
     // ── Files ────────────────────────────────────────────────────────────
 
     #[Test]
@@ -443,6 +453,47 @@ final class ArfaConformanceTest extends TestCase
         self::assertGreaterThan(0, $actions);
     }
 
+    // ── Documentation ────────────────────────────────────────────────────
+
+    #[Test]
+    public function documentationFollowsTheCanonicalLayout(): void
+    {
+        $adrs = self::glob('/docs/adr/ADR-*.md');
+        self::assertCount(8, $adrs);
+
+        foreach ($adrs as $path) {
+            $adr = (string) file_get_contents($path);
+
+            foreach (self::ADR_SECTIONS as $section) {
+                self::assertStringContainsString($section, $adr, basename($path));
+            }
+        }
+
+        self::assertMatchesRegularExpression('/^- \*\*Status: (PENDING|PASS|FAIL)\*\*/m', self::document('docs/quality/QD-V433-COMPLIANCE.md'));
+
+        foreach (['## Threat Model', '## ASVS 5.0', '## Supply Chain'] as $section) {
+            self::assertStringContainsString($section, self::document('SECURITY.md'));
+        }
+
+        foreach (['## [4.0.5]', '### Breaking', '### Fixed'] as $heading) {
+            self::assertStringContainsString($heading, self::document('CHANGELOG.md'));
+        }
+    }
+
+    #[Test]
+    public function documentationAndSourcesCiteTheCurrentSpec(): void
+    {
+        $texts = self::sourceFiles();
+
+        foreach (['README.md', 'CHANGELOG.md', ...self::markdownUnder('docs')] as $relative) {
+            $texts[$relative] = self::document($relative);
+        }
+
+        foreach ($texts as $relative => $text) {
+            self::assertDoesNotMatchRegularExpression('/Spec V4\.0\b|\bE-013\b/', $text, $relative . ': cite Spec V4.3.3 and its errata numbers');
+        }
+    }
+
     // ── Helpers ──────────────────────────────────────────────────────────
 
     /**
@@ -514,6 +565,24 @@ final class ArfaConformanceTest extends TestCase
         self::assertFileExists($path);
 
         return (string) file_get_contents($path);
+    }
+
+    /** @return list<string> */
+    private static function markdownUnder(string $directory): array
+    {
+        $root = (string) realpath(self::ROOT);
+        $files = [];
+        $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root . '/' . $directory, \FilesystemIterator::SKIP_DOTS));
+
+        foreach ($iterator as $file) {
+            if ($file instanceof \SplFileInfo && $file->getExtension() === 'md') {
+                $files[] = substr($file->getPathname(), strlen($root) + 1);
+            }
+        }
+
+        sort($files);
+
+        return $files;
     }
 
     /** @return array<string, string> path relative to src/ => contents */

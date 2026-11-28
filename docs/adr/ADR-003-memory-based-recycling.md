@@ -1,6 +1,12 @@
-# ADR-003 — Worker Recycling by Request Count and Memory
+# ADR-003: Worker Recycling by Request Count and Memory
 
-**Status:** Accepted (revised in 4.0.5) · **Component:** kariricode/runtime · **ARFA:** 1.3 · **Spec:** V4.0
+## Status
+
+Accepted — V4.0.5 (revised in 4.0.5); ARFA 1.3
+
+## Date
+
+2026-09-29
 
 ## Context
 
@@ -19,20 +25,22 @@ In 4.0.4 the default threshold was 128 MB, equal to PHP's default `memory_limit`
 5. Applicability: FrankenPHP and RoadRunner apply both limits in the PHP loop (RoadRunner through the stop handshake); Swoole applies `maxRequests` through native `max_request` and ignores `memoryLimitMb`; PHP-FPM delegates to `pm.max_requests`.
 6. A memory recycle emits `WorkerEvent::MemoryLimitExceeded` and logs the reason (info).
 
+## Consequences
+
+### Positive
+
+- The worker recycles below PHP's own limit by default.
+- Hooks can distinguish memory pressure from routine recycling.
+
+### Negative
+
+- `memory_get_usage(true)` reflects PHP's allocator, not the process RSS; server-side memory supervision (RoadRunner) remains complementary.
+
 ## Alternatives Considered
 
 - **Request count only** — rejected: blind to heavy requests.
 - **Fixed MB default** — rejected: unreachable or wasteful depending on the ini.
 - **Check before handling the next request** — rejected: the decision after the response adds no client latency and avoids accepting a request the worker will not finish comfortably.
-
-## Consequences
-
-**Positive**
-- The worker recycles below PHP's own limit by default.
-- Hooks can distinguish memory pressure from routine recycling.
-
-**Negative**
-- `memory_get_usage(true)` reflects PHP's allocator, not the process RSS; server-side memory supervision (RoadRunner) remains complementary.
 
 ## References
 

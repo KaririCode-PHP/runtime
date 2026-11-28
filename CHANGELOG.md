@@ -2,11 +2,75 @@
 
 All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed / Fixed. Errata IDs refer to [SPEC-001 §16](docs/spec/SPEC-001-runtime-v4.md).
 
-## [4.0.5] — 2026-09-29
+## [4.0.5] — 2026-11-28
 
-Deep review measured with a real toolchain (PHP 8.4.12, PHPUnit 11.5, PHPStan 2.x level max).
+First release published from this repository: no 4.0.x was ever
+installable (E44). It was prepared in two passes — the deep review of
+2026-09-29, whose lists start at "Breaking" below, and the conformance pass
+of 2026-11-28 to KaririCode Specification V4.3.3, summarised first.
 
-### Breaking
+### Spec V4.3.3 conformance (2026-11-28)
+
+**Breaking**
+
+- Error codes move from RT-9100–9130 to block 9400–9499 (`RtCode`, +300),
+  out of kariricode/i18n's block; messages start with `[RT_<code>]` (E54,
+  ADR-008).
+- `RuntimeException` is the marker interface every exception implements,
+  with `$errorCode`; `catch (RuntimeException $e)` works as before. The
+  factories live on `ConfigurationException` (Configuration family, an
+  `InvalidArgumentException`) and `SandboxException` (Runtime family);
+  `sandboxRestoreFailed()` is `SandboxException::restoreFailed()`, which
+  keeps the services in `$serviceIds`.
+- `WorkerConfig` and `ListenAddress` throw `ConfigurationException`
+  (RT_9410, RT_9411) instead of SPL's `InvalidArgumentException`, which it
+  extends; `RuntimeFactory` throws `ContainerEntryException`
+  (ContainerFailure, RT_9420) instead of `UnexpectedValueException` (E57).
+- Rejected values — driver names, environment values, settings, listen
+  addresses — stay in `ConfigurationException::$subject`, out of the
+  message (E56, E-047).
+- `RuntimeServiceProvider` implements `DI\ServiceProvider` of
+  kariricode/contract; `register()` takes a `DI\BindableContainer`
+  instead of any object (E55, ADR-004).
+- Requires `kariricode/contract` ^2.11 and `kariricode/exception` ^2.0.2.
+- `composer.lock` is committed; the tools left `require-dev`; `extra.arfa`
+  became `extra.kariricode`; the composer scripts are the ecosystem's.
+
+**Changed**
+
+- The quality gates run through KaririCode Devkit with the root configs:
+  `composer check` (PER-CS 3.0, PHPStan max with the strict, PHPUnit and
+  cognitive rules on `src` and `tests`, Psalm level 1, the complexity
+  budgets of §13, the three suites, mutation testing with MSI ≥ 80),
+  `composer security` and `composer sbom`; CI runs them on PHP 8.4 and the
+  suites on PHP 8.5 with the lowest dependencies (ADR-007).
+- The 26 Psalm errors are fixed without behaviour change: `#[\Override]`
+  on the driver methods, a typed header-to-`$_SERVER` mapping in
+  `HttpMessageFactory::fromSwoole()`, `rawContent()` narrowed in a helper,
+  the mean request time in one division, an empty `memory_limit` handled
+  before `ini_parse_quantity()` (E58).
+- Type docblocks follow the comment criteria C1–C5 of §17; calls with three
+  or more arguments name them (§30), except Swoole's server, `PSR7Worker`
+  and `ServerRequestCreator`.
+- ADR-001–006 follow the canonical layout.
+
+**Added**
+
+- `Exception\RtCode`, `ConfigurationException`, `ContainerEntryException`,
+  `SandboxException`.
+- The ecosystem conformance suite (`ArfaConformanceTest`, 25 rules, and
+  `CodeBlockRegistryTest`); tests for header emission through namespaced
+  SAPI seams, the drivers' loops, the lifecycle's records, the sandbox and
+  the values: 182 tests, MSI 96.72 %.
+- ADR-007 (toolchain), ADR-008 (exceptions), SECURITY.md, CONTRIBUTING.md,
+  `docs/quality/QD-V433-COMPLIANCE.md`, the CI workflow.
+
+**Fixed**
+
+- `DriverType::autoDetect()` echoed a non-HTTP `RR_MODE` in its error
+  message, and `ListenAddress` the text after an IPv6 literal (E56).
+
+### Breaking (deep review of 2026-09-29, measured with PHP 8.4.12, PHPUnit 11.5, PHPStan 2.x level max)
 
 - `RuntimeDriver::serve()` returns `void` when the worker must stop; `Runtime::run()` exits. Drivers declared `never` remain compatible (ADR-005).
 - `Runtime::registerDriver()` / `resetCustomDrivers()` removed — inject custom drivers with `Runtime::boot(driverFactory: …)` (E45).
@@ -24,7 +88,7 @@ Deep review measured with a real toolchain (PHP 8.4.12, PHPUnit 11.5, PHPStan 2.
 - `Configuration\Environment` — strict environment parsing (RT-9102); `ValueObject\ListenAddress`; `Enum\RecycleReason`.
 - `Provider\RuntimeFactory` — PSR-11 factory reusing the container's `RequestSandbox` (ADR-004).
 - Error codes RT-9100, RT-9102, RT-9103.
-- Test suites: Unit (97), Integration (5, through PHP's built-in server), Conformance (13, the Spec V4.0 checklist); composer scripts `test`, `test-integration`, `test-conformance`, `phpstan`, `cs-check`, `cs-fix`, `quality`.
+- Test suites: Unit (97), Integration (5, through PHP's built-in server), Conformance (13, the KaririCode Specification V4.0 checklist); composer scripts `test`, `test-integration`, `test-conformance`, `phpstan`, `cs-check`, `cs-fix`, `quality`.
 - ADR-004 (integration boundary), ADR-005 (loop ownership), ADR-006 (Swoole sequential mode); LICENSE; `.php-cs-fixer.dist.php`; `.gitignore`; `.gitattributes`.
 
 ### Changed

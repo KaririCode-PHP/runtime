@@ -1,6 +1,12 @@
-# ADR-005 — Worker Loop Ownership and Process Termination
+# ADR-005: Worker Loop Ownership and Process Termination
 
-**Status:** Accepted (new in 4.0.5) · **Component:** kariricode/runtime · **ARFA:** 1.3 · **Spec:** V4.0
+## Status
+
+Accepted — V4.0.5 (new in 4.0.5); ARFA 1.3
+
+## Date
+
+2026-09-29
 
 ## Context
 
@@ -25,20 +31,22 @@ In 4.0.4 the FrankenPHP driver decided to recycle **inside** the request callbac
 4. `RuntimeDriver::serve()` returns `void` when the worker must stop; `Runtime::run(): never` exits. Existing implementations declared `never` remain compatible (`never` is a subtype of `void`).
 5. `WorkerEvent::Stopping` is emitted on every exit path (recycle and server shutdown).
 
+## Consequences
+
+### Positive
+
+- Recycling works on every persistent driver and is covered by tests (FrankenPHP through a polyfill that discards callback returns, RoadRunner through a scripted worker).
+- Garbage collection happens off the client's critical path.
+
+### Negative
+
+- Custom drivers must return from `serve()` instead of exiting (still compatible when declared `never`).
+
 ## Alternatives Considered
 
 - **Keep the callback-return protocol** — rejected: the SAPI ignores it.
 - **Drivers call `exit()`** — rejected: untestable loops; process termination is a composition-root concern.
 - **Exit on RoadRunner recycle without `stop()`** — rejected: the worker interface requires the handshake for a proper stop.
-
-## Consequences
-
-**Positive**
-- Recycling works on every persistent driver and is covered by tests (FrankenPHP through a polyfill that discards callback returns, RoadRunner through a scripted worker).
-- Garbage collection happens off the client's critical path.
-
-**Negative**
-- Custom drivers must return from `serve()` instead of exiting (still compatible when declared `never`).
 
 ## References
 

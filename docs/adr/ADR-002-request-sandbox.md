@@ -1,6 +1,12 @@
-# ADR-002 — RequestSandbox: Snapshot/Restore over Reset-to-Default
+# ADR-002: RequestSandbox: Snapshot/Restore over Reset-to-Default
 
-**Status:** Accepted (revised in 4.0.5) · **Component:** kariricode/runtime · **ARFA:** 1.3 (P1) · **Spec:** V4.0
+## Status
+
+Accepted — V4.0.5 (revised in 4.0.5); ARFA 1.3 (P1)
+
+## Date
+
+2026-09-29
 
 ## Context
 
@@ -14,21 +20,23 @@ In a persistent worker, services survive across requests. State mutated by reque
 4. **Sequential precondition:** snapshots are process-global, so requests in one process must run strictly one after another. The Swoole driver disables `enable_coroutine` (ADR-006).
 5. Garbage collection is not the sandbox's concern: persistent drivers call `gc_collect_cycles()` after each response is sent (ADR-005).
 
+## Consequences
+
+### Positive
+
+- Each service defines precisely what "request state" means.
+- No leak survives a failing restore: every service is restored, and the worker ends.
+
+### Negative
+
+- Services must implement `Sandboxable`; forgetting to register one leaks its state.
+- Coroutine concurrency inside one process is not supported by this model.
+
 ## Alternatives Considered
 
 - **Reset-to-default** (re-instantiate services per request) — rejected: destroys legitimate worker-lifetime state and pays construction costs per request.
 - **Container clone per request** (Octane-style application sandbox) — rejected for this component: it requires owning the container; the snapshot contract works with any container.
 - **Fail-fast on first restore error** (4.0.4) — rejected: leaves later services dirty and skipped the `RequestEnd` event.
-
-## Consequences
-
-**Positive**
-- Each service defines precisely what "request state" means.
-- No leak survives a failing restore: every service is restored, and the worker ends.
-
-**Negative**
-- Services must implement `Sandboxable`; forgetting to register one leaks its state.
-- Coroutine concurrency inside one process is not supported by this model.
 
 ## References
 

@@ -5,7 +5,7 @@
 | Package | `kariricode/runtime` |
 | Version | 4.0.5 |
 | Architecture | ARFA 1.3 — **Level 1 (Structural)**: P1, P4, P5 |
-| Code quality | KaririCode Specification V4.0 |
+| Code quality | KaririCode Specification V4.3.3 ([QD-V433-COMPLIANCE](../quality/QD-V433-COMPLIANCE.md)) |
 | Error codes | RT 9400–9499 (`RtCode`, kariricode/exception) |
 | PHP | ^8.4 |
 | Runtime dependencies | PSR (container, http-message, http-server-handler, log), kariricode/contract (DI ports), kariricode/exception (family bases) |
@@ -165,46 +165,46 @@ http:
 | E-002 | No `set` hooks on readonly properties | ✅ readonly classes have no hooks; the two hooks are `get`-only on non-readonly classes |
 | E-003 | Backed enums only for external contracts | ✅ `DriverType` (env literal), `WorkerEvent` (log/metric labels); `RecycleReason` is pure — rule 7 |
 | E-004 | Named constructors on value objects | ✅ `ListenAddress::fromString`, `SandboxSnapshot::capture`, `WorkerConfig::fromEnvironment`; deviation §13 |
-| E-005 | Documentation criteria C1–C5 | ✅ every file header states role, preconditions, concurrency notes; examples in README; references in ADRs |
-| E-006 | Automated verification | ✅ `composer phpstan`, `composer test`, `composer test-conformance` (+ `test-integration`) — §14 |
+| E-005 | Documentation criteria C1–C5 | ✅ every type's docblock states its role, preconditions, thread-safety, side effects, an example and references (conformance rule) |
+| E-006 | Automated verification | ✅ `composer check` runs the eight gates of Spec V4.3.3 §29.1; measured in QD-V433 — §14 |
 | E-007 | Hooks: computed values only | ✅ `RequestSandbox::$serviceIds`, `RequestCycle::$requestsServed`; time-dependent values stay methods |
 | E-008 | Type taxonomy | ✅ value objects: `WorkerConfig`, `ListenAddress`, `RuntimeResult`, `SandboxSnapshot`, `Environment`; entities with asymmetric visibility: `RequestSandbox`, `RequestCycle` |
-| E-009 | Declared conformance level | ✅ `extra.arfa.level = 1` (4.0.4 declared a non-existent level 3) |
-| E-010 | Canonical version | ✅ ARFA 1.3 / Spec V4.0 |
+| E-009 | Declared conformance level | ✅ `extra.kariricode.arfa.level = 1` (4.0.4 declared a non-existent level 3) |
+| E-010 | Canonical version | ✅ ARFA 1.3 / KaririCode Specification V4.3.3 |
 | E-011 | PayloadState history | N/A |
 | E-012 | AdaptiveContext budget | N/A |
 
-## 13. Spec V4.0 Checklist → Conformance Suite
+## 13. Spec V4.3.3 Rules → Conformance Suite
 
-| # | Rule | Test (`tests/Conformance/ArfaConformanceTest`) |
-|---|---|---|
-| 1 | `declare(strict_types=1)` everywhere | `testEverySourceFileDeclaresStrictTypes` |
-| 2 | One type per file at its PSR-4 path; valid directory names | `testOneTypePerFileAtItsPsr4Path`, `testEveryDirectoryIsAValidNamespaceSegment` |
-| 3 | Concrete classes are `final` | `testConcreteClassesAreFinal` |
-| 4 | Value objects are `readonly` | `testValueObjectsAreReadonly` |
-| 5 | No serialization antipatterns | `testNoSerializationAntipatterns` |
-| 6 | No `Interface` suffix; no Manager/Helper/Util | `testNamingConventions` |
-| 7 | Backed enums justify E-003 | `testBackedEnumsDocumentTheirE003Justification` |
-| 8 | Section markers exactly 72 columns | `testSectionMarkersAreExactly72Columns` |
-| 9 | Error codes inside RT 9400–9499, message prefix `[RT_<code>]` | `testErrorCodesStayInsideTheAllocatedBlock` |
-| 10 | `extra.arfa` declares version 1.3 and level 1 or 2 | `testComposerDeclaresArfaConformance` |
-| 11 | No static (global) state | `testNoStaticMutableState` |
-| 12 | No get/set accessor methods | `testNoAccessorMethods` |
+`tests/Conformance/ArfaConformanceTest` (25 rules) and `CodeBlockRegistryTest` (3); QD-V433 §3 maps each rule to its section of the Spec.
+
+| Area | Rules (test methods) |
+|---|---|
+| Files | `everySourceFileIsStrictAndDeclaresExactlyOneNamedType`, `docblocksMeetTheFiveCommentCriteria`, `sectionMarkersAreSeventyTwoColumnsWide`, `everyDirectoryIsANamespaceSegment` |
+| Types | `concreteClassesAreFinal`, `valueObjectsSnapshotsAndConfigurationAreFinalReadonly`, `readonlyClassesDeclareNoPropertyHooksPerErrataE040`, `classConstantsAreTyped`, `inheritanceInsideThePackageIsAtMostTwoLevelsDeep`, `noTypeKeepsMutableStaticState`, `namesAndMethodsAvoidTheForbiddenPatterns`, `publicMethodsAreNotAccessors`, `regexesAnchorTheEndWithBackslashZ`, `callSitesWithThreeOrMoreArgumentsNameThem`, `contractsAreInterfaces`, `httpMessageTypesStayOnTheTransportSide`, `enumsArePureUnlessAnExternalContractNeedsABackingType` |
+| Errors | `errorCodesAreUniqueAndInsideTheReservedBlock`, `exceptionsAreBuiltOnlyByTheirNamedConstructors`, `everyConcreteExceptionBelongsToExactlyOneContractFamily`; `CodeBlockRegistryTest` against CODE-BLOCKS.md of kariricode/exception |
+| Package and supply chain | `composerDeclaresArfaAsvsAndSpecVersions`, `composerExposesTheQualityGates`, `supplyChainIsPinned` |
+| Documentation | `documentationFollowsTheCanonicalLayout`, `documentationAndSourcesCiteTheCurrentSpec` |
 
 **Documented deviations**
 
 - `Runtime::boot()` is a static constructor with arguments on a non-value object. It is the composition root and the ecosystem's entry point; the private constructor keeps a single construction path.
 - `RuntimeServiceProvider` implements the `ServiceProvider` port of kariricode/contract and registers into a `BindableContainer` (ADR-004).
 
-## 14. Quality Gates (measured, PHP 8.4.12)
+## 14. Quality Gates
 
-| Gate | 4.0.4 as delivered | 4.0.5 |
-|---|---|---|
-| `composer install` | fails (`kariricode/framework` not on Packagist) | ok |
-| PHPUnit | 2 errors, 1 skipped test hiding 1 failure | Unit 97 · Integration 5 · Conformance 13 — all green, random order |
-| PHPStan level max | 71 errors (5 dead ignore patterns) | 0 errors on `src` + `tests`, no ignore patterns |
-| php-cs-fixer (house ruleset) | no config | 0 files to fix |
-| `composer validate --strict` | — | valid |
+| Gate | 4.0.4 as delivered | 4.0.5 review (2026-09-29, PHP 8.4.12) | Spec V4.3.3 conformance (2026-11-28, PHP 8.4.28) |
+|---|---|---|---|
+| `composer install` | fails (`kariricode/framework` not on Packagist) | ok | ok, from the committed lock |
+| PHPUnit | 2 errors, 1 skipped test hiding 1 failure | Unit 97 · Integration 5 · Conformance 13 — all green, random order | Unit 149 · Integration 5 · Conformance 28 — all green, random order |
+| PHPStan level max | 71 errors (5 dead ignore patterns) | 0 errors on `src` + `tests`, no ignore patterns | 0 errors, plus the strict, PHPUnit and cognitive rules |
+| Psalm level 1 | — | — | 0 errors, two scoped suppressions (ADR-007) |
+| Coding standard | no config | 0 files to fix (house ruleset) | 0 of 63 files to fix (PER-CS 3.0) |
+| Complexity (§13) | — | — | 107 methods, 1 accepted breach |
+| Mutation (Infection) | — | — | MSI 96.72 % (457 mutants) |
+| `composer security` | — | `composer validate --strict` only | valid, no advisories in either lock, no secrets |
+
+The last column is the QD-V433 record; CI confirms it on PHP 8.4 and, with the lowest dependencies, on PHP 8.5.
 
 ## 15. File Inventory
 
@@ -214,17 +214,17 @@ http:
 | `src/Contract` | 3 | RuntimeDriver, Sandboxable, WorkerLifecycleHook |
 | `src/Driver` | 4 | FrankenPhpDriver, PhpFpmDriver, RoadRunnerDriver, SwooleDriver |
 | `src/Enum` | 3 | DriverType, RecycleReason, WorkerEvent |
-| `src/Exception` | 1 | RuntimeException |
+| `src/Exception` | 5 | RtCode, RuntimeException (marker), ConfigurationException, ContainerEntryException, SandboxException |
 | `src/Http` | 1 | HttpMessageFactory |
 | `src/Lifecycle` | 2 | RequestCycle, WorkerLifecycle |
 | `src/Provider` | 2 | RuntimeFactory, RuntimeServiceProvider |
 | `src/Sandbox` | 2 | RequestSandbox, SandboxSnapshot |
 | `src/ValueObject` | 3 | ListenAddress, RuntimeResult, WorkerConfig |
 | `src` | 1 | Runtime |
-| **src total** | **23** | 1,968 lines |
-| `tests` | 30 | Unit (17), Integration (1 + front controller), Conformance (1), fixtures, bootstrap |
-| `docs` | 7 | ADR-001–006, SPEC-001 |
-| root | 9 | README, CHANGELOG, LICENSE, composer.json, phpunit.xml.dist, phpstan.neon, .php-cs-fixer.dist.php, .gitignore, .gitattributes |
+| **src total** | **27** | 2,741 lines |
+| `tests` | 33 | Unit (18), Integration (1 + front controller), Conformance (2), fixtures, SAPI seams, bootstrap |
+| `docs` | 10 | ADR-001–008, SPEC-001, QD-V433-COMPLIANCE |
+| root | 17 | README, CHANGELOG, CONTRIBUTING, SECURITY, LICENSE, composer.json, composer.lock, devkit.php, phpunit.xml.dist, phpstan.neon, psalm.xml, infection.json5, .php-cs-fixer.dist.php, .gitignore, .gitattributes, `.github/workflows/ci.yml`, `tools/` (complexity, SBOM, secret scan) |
 | `stubs` | 1 | FrankenPHP function signature for static analysis |
 
 ## 16. Component Errata
@@ -294,6 +294,17 @@ http:
 
 Refuted during review: OpenSwoole incompatibility — v22 keeps the `\Swoole` namespace supported.
 
+### 16.3 Spec V4.3.3 conformance (2026-11-28)
+
+| ID | Severity | Finding | Resolution |
+|---|---|---|---|
+| E54 | HIGH | error codes RT-9100–9130 sat in kariricode/i18n's block of the ecosystem registry | `RtCode`, block 9400–9499, codes moved by +300 (ADR-008) |
+| E55 | MEDIUM | `RuntimeServiceProvider::register()` took the container as `object` and called `bind()` behind a PHPStan suppression | implements `DI\ServiceProvider` of kariricode/contract and binds into a `DI\BindableContainer` (ADR-004) |
+| E56 | MEDIUM | exception messages echoed rejected driver names, environment values, `RR_MODE`, settings and addresses | rejected values in `ConfigurationException::$subject`; identifiers quoted (E-047) |
+| E57 | LOW | value objects and `RuntimeFactory` threw SPL exceptions without a code or a family | `ConfigurationException` (RT_9410, RT_9411) and `ContainerEntryException` (RT_9420) |
+| E58 | LOW | 26 Psalm level-1 errors, one parameter breach of §13, 19 files off PER-CS 3.0 | fixed without behaviour change; two Psalm reports scoped to one symbol each, the breach accepted (ADR-007) |
+| E59 | DOC | no CI, Psalm, mutation testing, SECURITY.md, CONTRIBUTING.md or quality record; docblocks without the comment criteria | added; the conformance suite checks them |
+
 ## 17. References
 
 - FrankenPHP worker mode — https://github.com/php/frankenphp/blob/main/docs/worker.md
@@ -314,8 +325,9 @@ Refuted during review: OpenSwoole incompatibility — v22 keeps the `\Swoole` na
 - PSR-3, PSR-7, PSR-11, PSR-15 — https://www.php-fig.org/psr/
 - CWE-209 — https://cwe.mitre.org/data/definitions/209.html
 - OWASP A05:2021 — https://owasp.org/Top10/A05_2021-Security_Misconfiguration/
+- kariricode/contract (DI ports) and kariricode/exception (family bases, CODE-BLOCKS.md) — https://github.com/KaririCode-PHP
 
 ---
 
-*KaririCode\Runtime 4.0.5 — ARFA 1.3 Level 1 · Spec V4.0*
+*KaririCode\Runtime 4.0.5 — ARFA 1.3 Level 1 · KaririCode Specification V4.3.3*
 *© 2025-2026 Walmir Silva. MIT License. Patent Pending.*

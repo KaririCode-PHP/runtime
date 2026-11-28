@@ -1,6 +1,12 @@
-# ADR-006 — Swoole in Sequential Mode (`enable_coroutine = false`)
+# ADR-006: Swoole in Sequential Mode (`enable_coroutine = false`)
 
-**Status:** Accepted (new in 4.0.5) · **Component:** kariricode/runtime · **ARFA:** 1.3 · **Spec:** V4.0
+## Status
+
+Accepted — V4.0.5 (new in 4.0.5); ARFA 1.3
+
+## Date
+
+2026-09-29
 
 ## Context
 
@@ -14,19 +20,21 @@ With `enable_coroutine` enabled — Swoole's default — every `onRequest` callb
 4. Requests are converted with `HttpMessageFactory::fromSwoole()`: `$_SERVER`-shaped server params (`REMOTE_ADDR`, `HTTP_*`), protocol version, and nyholm's `normalizeFiles()` for uploads.
 5. IPv6 listen addresses open an IPv6 socket (`SWOOLE_SOCK_TCP6`) with the bare host.
 
+## Consequences
+
+### Positive
+
+- Sandbox guarantees hold under Swoole exactly as under FrankenPHP and RoadRunner.
+- Blocking I/O in handlers is safe (it blocks one worker, not other requests' state).
+
+### Negative
+
+- No in-process concurrency: throughput scales with `worker_num`.
+
 ## Alternatives Considered
 
 - **Coroutine-local state** (`Coroutine::getContext()`, Hyperf-style) — rejected for now: it requires every stateful service to be coroutine-aware; the snapshot contract cannot provide that isolation.
 - **Keep coroutines and document the risk** — rejected: silent cross-request state corruption.
-
-## Consequences
-
-**Positive**
-- Sandbox guarantees hold under Swoole exactly as under FrankenPHP and RoadRunner.
-- Blocking I/O in handlers is safe (it blocks one worker, not other requests' state).
-
-**Negative**
-- No in-process concurrency: throughput scales with `worker_num`.
 
 ## References
 

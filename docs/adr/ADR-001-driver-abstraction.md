@@ -1,6 +1,12 @@
-# ADR-001 — Driver Abstraction and Detection
+# ADR-001: Driver Abstraction and Detection
 
-**Status:** Accepted (revised in 4.0.5) · **Component:** kariricode/runtime · **ARFA:** 1.3 · **Spec:** V4.0
+## Status
+
+Accepted — V4.0.5 (revised in 4.0.5); ARFA 1.3
+
+## Date
+
+2026-09-29
 
 ## Context
 
@@ -29,22 +35,24 @@ A silent fallback to the PHP-FPM driver was also unsafe: inside FrankenPHP or Ro
 4. No fallback: an unavailable driver, detected or explicit, raises RT_9401 at boot.
 5. Custom drivers are injected with `Runtime::boot(driverFactory: …)`; there is no process-global registry.
 
+## Consequences
+
+### Positive
+
+- A misconfigured worker fails at boot with a coded, actionable message.
+- FrankenPHP classic mode is served correctly by the PHP-FPM driver.
+- Drivers are small and uniform; accounting cannot diverge between runtimes.
+
+### Negative
+
+- Swoole deployments must set `KARIRICODE_RUNTIME_DRIVER=swoole`.
+- Deployments that relied on the silent fallback now fail loudly (intended).
+
 ## Alternatives Considered
 
 - **Detect by function/extension presence** — rejected: both signals exist where the runtime must not be used (see Context).
 - **Silent fallback to PHP-FPM** — rejected: hides misconfiguration and corrupts the RoadRunner/FrankenPHP protocols.
 - **Static driver registry** (4.0.2–4.0.4) — rejected: global mutable state leaked between tests and required a reset hook; injection needs neither.
-
-## Consequences
-
-**Positive**
-- A misconfigured worker fails at boot with a coded, actionable message.
-- FrankenPHP classic mode is served correctly by the PHP-FPM driver.
-- Drivers are small and uniform; accounting cannot diverge between runtimes.
-
-**Negative**
-- Swoole deployments must set `KARIRICODE_RUNTIME_DRIVER=swoole`.
-- Deployments that relied on the silent fallback now fail loudly (intended).
 
 ## References
 

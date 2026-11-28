@@ -6,6 +6,8 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3_Level_1-orange)](docs/spec/SPEC-001-runtime-v4.md)
 [![PHPStan](https://img.shields.io/badge/PHPStan-level_max-brightgreen)](phpstan.neon)
+[![Psalm](https://img.shields.io/badge/Psalm-level_1-brightgreen)](psalm.xml)
+[![Spec](https://img.shields.io/badge/KaririCode_Spec-V4.3.3-blue)](docs/quality/QD-V433-COMPLIANCE.md)
 
 ## 1. Why KaririCode\Runtime
 
@@ -28,6 +30,8 @@ composer require kariricode/runtime nyholm/psr7 spiral/roadrunner-http spiral/ro
 # Swoole also needs the extension (ext-openswoole 22+ works through its \Swoole namespace)
 pecl install swoole
 ```
+
+The package itself depends only on PSR interfaces, kariricode/contract and kariricode/exception; the driver stacks above are what the driver you run needs.
 
 ## 3. Quick Start
 
@@ -128,7 +132,7 @@ Custom drivers are injected; there is no global registry:
 
 ```php
 $runtime = Runtime::boot(
-    driverFactory: static fn (RequestSandbox $sandbox, WorkerLifecycle $lifecycle): RuntimeDriver
+    driverFactory: static fn(RequestSandbox $sandbox, WorkerLifecycle $lifecycle): RuntimeDriver
         => new MyDriver($sandbox, $lifecycle),
 );
 ```
@@ -190,16 +194,18 @@ src/
 └── ValueObject/           WorkerConfig, ListenAddress, RuntimeResult
 ```
 
+The eight gates of KaririCode Specification V4.3.3 §29.1 run through KaririCode Devkit with the configs committed here ([ADR-007](docs/adr/ADR-007-toolchain-through-kcode.md)):
+
 ```bash
-composer phpstan            # level max — 0 errors (src + tests)
-composer test               # 97 unit tests
-composer test-integration   # 5 end-to-end tests through PHP's built-in server
-composer test-conformance   # ARFA 1.3 / Spec V4.0 checklist as 13 executable tests
-composer cs-check           # house php-cs-fixer ruleset
-composer quality            # all of the above
+composer install && kcode init   # the runtime, then the toolchain pinned in devkit.php
+composer check                   # style, PHPStan max, Psalm 1, complexity, the three suites, mutation
+composer test                    # unit, integration (PHP's built-in server) and conformance suites
+composer mutation                # Infection: MSI ≥ 80
+composer security                # validate, audit of both locks, secret scan
+composer sbom                    # CycloneDX 1.5
 ```
 
-Design decisions: [ADR-001](docs/adr/ADR-001-driver-abstraction.md) to [ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md). Full specification and errata: [SPEC-001](docs/spec/SPEC-001-runtime-v4.md). Changes: [CHANGELOG](CHANGELOG.md).
+The measured results, open items and judgment calls are in [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md); the threat model in [SECURITY.md](SECURITY.md); how to contribute in [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions: [ADR-001](docs/adr/ADR-001-driver-abstraction.md) to [ADR-008](docs/adr/ADR-008-exceptions-on-the-family-bases.md). Full specification and errata: [SPEC-001](docs/spec/SPEC-001-runtime-v4.md). Changes: [CHANGELOG](CHANGELOG.md).
 
 ## 13. License
 
