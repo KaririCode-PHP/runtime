@@ -11,6 +11,7 @@ use KaririCode\Runtime\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\InMemoryContainer;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use PHPUnit\Framework\TestCase;
+use Psr\Log\LoggerInterface;
 
 final class RuntimeFactoryTest extends TestCase
 {
@@ -47,6 +48,16 @@ final class RuntimeFactoryTest extends TestCase
 
         $this->expectException(ContainerEntryException::class);
         $this->expectExceptionCode(9420);
+
+        (new RuntimeFactory())($container);
+    }
+
+    public function testRejectsALoggerEntryOfTheWrongType(): void
+    {
+        $container = new InMemoryContainer();
+        $container->set(LoggerInterface::class, new \stdClass());
+
+        $this->expectException(ContainerEntryException::class);
 
         (new RuntimeFactory())($container);
     }

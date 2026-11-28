@@ -4,9 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Unit\Sandbox;
 
+use KaririCode\Runtime\Contract\Sandboxable;
 use KaririCode\Runtime\Exception\SandboxException;
 use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Sandbox\SandboxSnapshot;
 use KaririCode\Runtime\Tests\Fixture\StatefulService;
+use LogicException;
 use PHPUnit\Framework\TestCase;
 
 final class RequestSandboxTest extends TestCase
@@ -73,5 +76,54 @@ final class RequestSandboxTest extends TestCase
         $sandbox->unregister('a');
 
         self::assertSame(['b'], $sandbox->serviceIds);
+    }
+
+    public function testAnUnregisteredServiceDoesNotStopTheOthersFromBeingRestored(): void
+    {
+        $sandbox = new RequestSandbox();
+        $gone = new StatefulService(['x' => 1]);
+        $kept = new StatefulService(['user' => null]);
+        $sandbox->register('gone', $gone);
+        $sandbox->register('kept', $kept);
+
+        $snapshots = $sandbox->before();
+        $sandbox->unregister('gone');
+        $kept->state = ['user' => 'mallory'];
+        $sandbox->after($snapshots);
+
+        self::assertSame(['user' => null], $kept->state);
+    }
+
+    public function testTheFirstFailureIsThePreviousException(): void
+    {
+        $sandbox = new RequestSandbox();
+        $first = new LogicException('first');
+        $sandbox->register('a', self::failingService($first));
+        $sandbox->register('b', self::failingService(new LogicException('second')));
+
+        try {
+            $sandbox->after($sandbox->before());
+            self::fail('RT_9430 expected');
+        } catch (SandboxException $exception) {
+            self::assertSame(['a', 'b'], $exception->serviceIds);
+            self::assertSame($first, $exception->getPrevious());
+        }
+    }
+
+    private static function failingService(LogicException $failure): Sandboxable
+    {
+        return new readonly class ($failure) implements Sandboxable {
+            public function __construct(private LogicException $failure) {}
+
+            public function snapshot(): SandboxSnapshot
+            {
+                return SandboxSnapshot::capture('failing', []);
+            }
+
+            public function restore(SandboxSnapshot $snapshot): void
+            {
+                throw $this->failure;
+            }
+        };
     }
 }

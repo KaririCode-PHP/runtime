@@ -95,6 +95,36 @@ final class FrankenPhpDriverTest extends TestCase
         }
     }
 
+    public function testIgnoresUserAbortSoAbortedConnectionsCannotWedgeTheWorker(): void
+    {
+        $previous = ignore_user_abort(false);
+        FrankenPhpSimulator::reset(pendingRequests: 1);
+
+        try {
+            $this->serve(new CallbackHandler(static fn() => new Response(204)));
+
+            self::assertSame(1, ignore_user_abort());
+        } finally {
+            ignore_user_abort((bool) $previous);
+        }
+    }
+
+    public function testCollectsGarbageAfterEveryResponse(): void
+    {
+        FrankenPhpSimulator::reset(pendingRequests: 3);
+        $this->driver->configure(new WorkerConfig(DriverType::FrankenPhp, maxRequests: 0));
+        $runs = gc_status()['runs'];
+
+        $this->serve(new CallbackHandler(static function (): Response {
+            $cycle = new \stdClass();
+            $cycle->self = $cycle; // garbage only the cycle collector frees
+
+            return new Response(204);
+        }));
+
+        self::assertGreaterThanOrEqual(3, gc_status()['runs'] - $runs);
+    }
+
     private function serve(CallbackHandler $handler): string
     {
         ob_start();

@@ -90,4 +90,34 @@ final class EnvironmentTest extends TestCase
 
         new Environment(['KARIRICODE_HTTP2' => 'maybe'])->boolean('KARIRICODE_HTTP2', true);
     }
+
+    public function testProcessEnvironmentPrefersEnvOverServer(): void
+    {
+        $_ENV['KARIRICODE_TEST_ORDER'] = 'env';
+        $_SERVER['KARIRICODE_TEST_ORDER'] = 'server';
+
+        try {
+            self::assertSame('env', (new Environment())->get('KARIRICODE_TEST_ORDER'));
+        } finally {
+            unset($_ENV['KARIRICODE_TEST_ORDER'], $_SERVER['KARIRICODE_TEST_ORDER']);
+        }
+    }
+
+    public function testBooleanDefaultsWhenUnsetOrBlank(): void
+    {
+        $environment = new Environment(['KARIRICODE_HTTP2' => '   ']);
+
+        self::assertTrue($environment->boolean('KARIRICODE_MISSING', true));
+        self::assertFalse($environment->boolean('KARIRICODE_MISSING', false));
+        self::assertTrue($environment->boolean('KARIRICODE_HTTP2', true), 'blank is unset, not "false"');
+    }
+
+    public function testValuesAreTrimmedIncludingNulBytes(): void
+    {
+        // trim() also strips NUL, which filter_var() alone keeps.
+        $environment = new Environment(['KARIRICODE_MAX_REQUESTS' => " 42\0", 'KARIRICODE_HTTP2' => " yes\0"]);
+
+        self::assertSame(42, $environment->integer('KARIRICODE_MAX_REQUESTS', 0));
+        self::assertTrue($environment->boolean('KARIRICODE_HTTP2', false));
+    }
 }

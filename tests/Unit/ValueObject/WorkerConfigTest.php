@@ -95,6 +95,7 @@ final class WorkerConfigTest extends TestCase
         self::assertSame(102, WorkerConfig::defaultMemoryLimitMb('128M'));
         self::assertSame(819, WorkerConfig::defaultMemoryLimitMb('1G'));
         self::assertSame(0, WorkerConfig::defaultMemoryLimitMb('-1'));
+        self::assertSame(0, WorkerConfig::defaultMemoryLimitMb('-2G'), 'any limit below zero disables the threshold');
     }
 
     public function testRecycleReasonIsNullWithinLimits(): void
@@ -123,5 +124,28 @@ final class WorkerConfigTest extends TestCase
         $config = new WorkerConfig(DriverType::FrankenPhp, maxRequests: 0, memoryLimitMb: 0);
 
         self::assertNull($config->recycleReason(PHP_INT_MAX, PHP_INT_MAX));
+    }
+
+    public function testOneWorkerIsEnough(): void
+    {
+        self::assertSame(1, new WorkerConfig(DriverType::Swoole, workers: 1)->workers);
+    }
+
+    public function testFromEnvironmentDefaultsWhenNothingIsSet(): void
+    {
+        $config = WorkerConfig::fromEnvironment(new Environment(['KARIRICODE_RUNTIME_DRIVER' => 'swoole']));
+
+        self::assertSame(4, $config->workers);
+        self::assertSame(500, $config->maxRequests);
+        self::assertSame('0.0.0.0:8000', $config->listen);
+        self::assertTrue($config->http2);
+    }
+
+    public function testMemoryAtTheLimitDoesNotRecycleYet(): void
+    {
+        $config = new WorkerConfig(DriverType::FrankenPhp, maxRequests: 0, memoryLimitMb: 64);
+
+        self::assertNull($config->recycleReason(1, 64 * self::MB));
+        self::assertSame(RecycleReason::MemoryLimit, $config->recycleReason(1, 64 * self::MB + 1));
     }
 }

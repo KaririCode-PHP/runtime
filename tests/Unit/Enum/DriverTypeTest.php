@@ -75,4 +75,12 @@ final class DriverTypeTest extends TestCase
         self::assertTrue(DriverType::RoadRunner->isPersistent());
         self::assertTrue(DriverType::Swoole->isPersistent());
     }
+
+    public function testWhitespaceOnlyDriverFallsBackToDetection(): void
+    {
+        self::assertSame(
+            DriverType::PhpFpm,
+            DriverType::fromEnvironment(new Environment(['KARIRICODE_RUNTIME_DRIVER' => '   '])),
+        );
+    }
 }

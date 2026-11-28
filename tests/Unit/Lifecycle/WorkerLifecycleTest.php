@@ -49,6 +49,10 @@ final class WorkerLifecycleTest extends TestCase
         $errors = $logger->recordsAt(LogLevel::ERROR);
         self::assertCount(1, $errors);
         self::assertInstanceOf(LogicException::class, $errors[0]['context']['exception']);
+        $hook = $errors[0]['context']['hook'];
+        self::assertIsString($hook);
+        self::assertStringStartsWith(WorkerLifecycleHook::class . '@anonymous', $hook);
+        self::assertSame('worker.request_begin', $errors[0]['context']['event']);
     }
 
     public function testRequestFailedLogsTheExceptionUnderThePsr3Key(): void
@@ -88,5 +92,52 @@ final class WorkerLifecycleTest extends TestCase
         $first = $lifecycle->uptimeSeconds();
 
         self::assertGreaterThanOrEqual($first, $lifecycle->uptimeSeconds());
+    }
+
+    public function testEveryEventIsLoggedAtDebugWithItsLabelAndUptime(): void
+    {
+        $logger = new RecordingLogger();
+
+        (new WorkerLifecycle($logger))->emit(WorkerEvent::Started);
+
+        $debug = $logger->recordsAt(LogLevel::DEBUG);
+        self::assertCount(1, $debug);
+        self::assertSame('worker.started', $debug[0]['context']['event']);
+        self::assertIsFloat($debug[0]['context']['uptime']);
+    }
+
+    public function testRejectedRequestLogsTheExceptionUnderThePsr3Key(): void
+    {
+        $logger = new RecordingLogger();
+        $malformed = new LogicException('bad frame');
+
+        (new WorkerLifecycle($logger))->requestRejected($malformed);
+
+        $warnings = $logger->recordsAt(LogLevel::WARNING);
+        self::assertCount(1, $warnings);
+        self::assertSame($malformed, $warnings[0]['context']['exception']);
+    }
+
+    public function testRecyclingLogsTheReasonMemoryAndUptime(): void
+    {
+        $logger = new RecordingLogger();
+
+        (new WorkerLifecycle($logger))->recycling(RecycleReason::MaxRequests);
+
+        $info = $logger->recordsAt(LogLevel::INFO);
+        self::assertCount(1, $info);
+        self::assertSame('MaxRequests', $info[0]['context']['reason']);
+        self::assertIsInt($info[0]['context']['memory_bytes']);
+        self::assertIsFloat($info[0]['context']['uptime']);
+    }
+
+    public function testUptimeCountsSecondsSinceCreation(): void
+    {
+        $lifecycle = new WorkerLifecycle();
+        usleep(10_000);
+        $uptime = $lifecycle->uptimeSeconds();
+
+        self::assertGreaterThanOrEqual(0.009, $uptime);
+        self::assertLessThan(60.0, $uptime);
     }
 }

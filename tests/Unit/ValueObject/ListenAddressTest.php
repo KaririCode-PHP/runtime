@@ -22,6 +22,9 @@ final class ListenAddressTest extends TestCase
         yield 'bracketed ipv6' => ['[::1]:9000', '::1', 9000, true];
         yield 'bracketed ipv6 without port' => ['[::]', '::', 8000, true];
         yield 'bare ipv6' => ['::1', '::1', 8000, true];
+        yield 'surrounding whitespace' => [' 0.0.0.0:8080 ', '0.0.0.0', 8080, false];
+        yield 'lowest port' => ['0.0.0.0:1', '0.0.0.0', 1, false];
+        yield 'highest port' => ['0.0.0.0:65535', '0.0.0.0', 65535, false];
     }
 
     #[DataProvider('validAddresses')]
@@ -35,25 +38,27 @@ final class ListenAddressTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string}>
+     * @return iterable<string, array{string, string}>
      */
     public static function invalidAddresses(): iterable
     {
-        yield 'non numeric port' => ['0.0.0.0:http'];
-        yield 'port zero' => ['0.0.0.0:0'];
-        yield 'missing host' => [':8000'];
-        yield 'unterminated ipv6' => ['[::1:8000'];
-        yield 'garbage after ipv6' => ['[::1]8000'];
+        yield 'non numeric port' => ['0.0.0.0:http', 'the port must be an integer from 1 to 65535'];
+        yield 'port zero' => ['0.0.0.0:0', 'the port must be an integer from 1 to 65535'];
+        yield 'port above the range' => ['0.0.0.0:65536', 'the port must be an integer from 1 to 65535'];
+        yield 'missing host' => [':8000', 'missing host'];
+        yield 'unterminated ipv6' => ['[::1:8000', 'unterminated IPv6 literal'];
+        yield 'garbage after ipv6' => ['[::1]8000', 'unexpected text after the IPv6 literal'];
     }
 
     #[DataProvider('invalidAddresses')]
-    public function testRejectsInvalidForms(string $listen): void
+    public function testRejectsInvalidFormsWithTheReason(string $listen, string $reason): void
     {
         try {
             ListenAddress::fromString($listen);
             self::fail('RT_9411 expected');
         } catch (ConfigurationException $exception) {
             self::assertSame(RtCode::InvalidListenAddress, $exception->errorCode);
+            self::assertSame("[RT_9411] Listen address is malformed: {$reason}", $exception->getMessage());
             self::assertSame($listen, $exception->subject);
         }
     }

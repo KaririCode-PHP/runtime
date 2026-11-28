@@ -16,6 +16,7 @@ use KaririCode\Runtime\Tests\Fixture\StatefulService;
 use LogicException;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
+use RuntimeException;
 
 final class RequestCycleTest extends TestCase
 {
@@ -114,6 +115,48 @@ final class RequestCycleTest extends TestCase
             self::assertSame(9430, $exception->getCode());
         }
 
+        self::assertSame(1, $this->hook->count(WorkerEvent::RequestEnd));
+    }
+
+    public function testMetricsBeforeAnyRequest(): void
+    {
+        $metrics = $this->cycle->metrics(DriverType::PhpFpm);
+
+        self::assertSame(0.0, $metrics->avgRequestMs);
+        self::assertGreaterThanOrEqual(0.0, $metrics->uptimeSeconds);
+        self::assertLessThan(60.0, $metrics->uptimeSeconds);
+    }
+
+    public function testTheAverageAccumulatesEveryRequest(): void
+    {
+        $this->cycle->run(static fn() => usleep(20_000), static function (): void {});
+        $this->cycle->run(static function (): void {}, static function (): void {});
+
+        // (≥ 20 ms + ~0 ms) / 2; keeping only the last duration would give ~0.
+        self::assertGreaterThanOrEqual(9.0, $this->cycle->metrics(DriverType::PhpFpm)->avgRequestMs);
+    }
+
+    public function testAFailingErrorResponseStillRestoresAndEndsTheRequest(): void
+    {
+        $service = new StatefulService(['user' => null]);
+        $this->sandbox->register('auth', $service);
+
+        try {
+            $this->cycle->run(
+                static function () use ($service): void {
+                    $service->state = ['user' => 'mallory'];
+
+                    throw new LogicException('handler down');
+                },
+                static fn() => throw new RuntimeException('client gone'),
+            );
+            self::fail('the error response failure propagates');
+        } catch (RuntimeException $exception) {
+            self::assertSame('client gone', $exception->getMessage());
+        }
+
+        self::assertSame(['user' => null], $service->state);
+        self::assertSame(1, $this->cycle->requestsFailed);
         self::assertSame(1, $this->hook->count(WorkerEvent::RequestEnd));
     }
 }

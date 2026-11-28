@@ -76,4 +76,38 @@ final class RuntimeTest extends TestCase
 
         Runtime::boot(new WorkerConfig(DriverType::RoadRunner));
     }
+
+    public function testSwooleWithoutTheExtensionFailsNamingIt(): void
+    {
+        if (extension_loaded('swoole') || extension_loaded('openswoole')) {
+            self::markTestSkipped('Swoole is loaded here.');
+        }
+
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionMessage('ext-swoole or ext-openswoole');
+
+        Runtime::boot(new WorkerConfig(DriverType::Swoole));
+    }
+
+    public function testBootsFrankenPhpInWorkerMode(): void
+    {
+        $_SERVER['FRANKENPHP_WORKER'] = '1';
+
+        try {
+            self::assertSame(DriverType::FrankenPhp, Runtime::boot(new WorkerConfig(DriverType::FrankenPhp))->metrics()->driver);
+        } finally {
+            unset($_SERVER['FRANKENPHP_WORKER']);
+        }
+    }
+
+    public function testBootsRoadRunnerForHttpWorkers(): void
+    {
+        $_SERVER['RR_MODE'] = 'http';
+
+        try {
+            self::assertSame(DriverType::RoadRunner, Runtime::boot(new WorkerConfig(DriverType::RoadRunner))->metrics()->driver);
+        } finally {
+            unset($_SERVER['RR_MODE']);
+        }
+    }
 }

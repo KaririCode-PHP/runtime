@@ -38,4 +38,12 @@ final class RuntimeServiceProviderTest extends TestCase
         self::assertInstanceOf(Runtime::class, $runtime);
         self::assertSame($sandbox, $runtime->sandbox);
     }
+
+    public function testBindingsAreTheThreeRuntimeServices(): void
+    {
+        self::assertSame(
+            [WorkerConfig::class, RequestSandbox::class, Runtime::class],
+            array_keys(new RuntimeServiceProvider()->bindings()),
+        );
+    }
 }

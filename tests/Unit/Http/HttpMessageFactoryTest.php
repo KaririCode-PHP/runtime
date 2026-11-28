@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace KaririCode\Runtime\Tests\Unit\Http;
 
 use KaririCode\Runtime\Http\HttpMessageFactory;
+use KaririCode\Runtime\Tests\Fixture\SapiHeaders;
 use Nyholm\Psr7\Response;
+use Nyholm\Psr7\Stream;
 use PHPUnit\Framework\TestCase;
+use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UploadedFileInterface;
 
 final class HttpMessageFactoryTest extends TestCase
@@ -140,5 +143,124 @@ final class HttpMessageFactoryTest extends TestCase
         $this->factory->emitServerError();
 
         self::assertSame('{"error":"Internal Server Error"}', (string) ob_get_clean());
+    }
+
+    public function testEmitPassesTheStatusToEveryHeaderAndKeepsEveryCookie(): void
+    {
+        // Regression (E33): header('Location: …') turns the status into 302
+        // unless the status travels with it; E27: every Set-Cookie is kept.
+        SapiHeaders::record();
+
+        try {
+            ob_start();
+            $this->factory->fromGlobals();
+            $this->factory->emit(new Response(202, ['Location' => '/jobs/1', 'Set-Cookie' => ['a=1', 'b=2'], 'X-Trace' => 'abc'], 'queued'));
+            $output = (string) ob_get_clean();
+        } finally {
+            SapiHeaders::stop();
+        }
+
+        self::assertSame('queued', $output);
+        self::assertSame(
+            [
+                ['Location: /jobs/1', true, 202],
+                ['Set-Cookie: a=1', false, 202],
+                ['Set-Cookie: b=2', false, 202],
+                ['X-Trace: abc', true, 202],
+            ],
+            SapiHeaders::$headers,
+        );
+        self::assertSame(202, SapiHeaders::$status);
+    }
+
+    public function testEmitAfterHeadersWereSentWritesOnlyTheBody(): void
+    {
+        SapiHeaders::record(alreadySent: true);
+
+        try {
+            ob_start();
+            $this->factory->fromGlobals();
+            $this->factory->emit(new Response(201, ['Location' => '/items/7'], 'created'));
+            $output = (string) ob_get_clean();
+        } finally {
+            SapiHeaders::stop();
+        }
+
+        self::assertSame('created', $output);
+        self::assertSame([], SapiHeaders::$headers);
+        self::assertSame(200, SapiHeaders::$status);
+    }
+
+    public function testStrayOutputAfterFromGlobalsIsDiscardedByEmit(): void
+    {
+        ob_start();
+        $this->factory->fromGlobals();
+        echo 'Notice: stray output from the application';
+        $this->factory->emit(new Response(200, [], 'body'));
+
+        self::assertSame('body', (string) ob_get_clean());
+    }
+
+    public function testEmitServerErrorAfterHeadersWereSentDropsTheApplicationsBuffers(): void
+    {
+        SapiHeaders::record(alreadySent: true);
+
+        try {
+            ob_start();
+            $level = ob_get_level();
+            $this->factory->fromGlobals();
+            echo 'half a page';
+            $this->factory->emitServerError();
+            $closed = ob_get_level() === $level;
+            $output = (string) ob_get_clean();
+        } finally {
+            SapiHeaders::stop();
+        }
+
+        self::assertTrue($closed, 'the buffer the application opened is gone');
+        self::assertSame('', $output, 'appending a JSON body to a response on the wire would corrupt it');
+    }
+
+    public function testEmitRewindsASeekableBody(): void
+    {
+        $body = Stream::create('from the start');
+        $body->seek(0, SEEK_END);
+
+        ob_start();
+        $this->factory->fromGlobals();
+        $this->factory->emit(new Response(200, [], $body));
+
+        self::assertSame('from the start', (string) ob_get_clean());
+    }
+
+    public function testEmitWritesABodyThatCannotBeReadThroughItsStringForm(): void
+    {
+        $body = self::createStub(StreamInterface::class);
+        $body->method('isSeekable')->willReturn(false);
+        $body->method('isReadable')->willReturn(false);
+        $body->method('eof')->willReturn(false);
+        $body->method('read')->willThrowException(new \RuntimeException('the stream is not readable'));
+        $body->method('__toString')->willReturn('rendered');
+
+        ob_start();
+        $this->factory->fromGlobals();
+        $this->factory->emit(new Response(200, [], $body));
+
+        self::assertSame('rendered', (string) ob_get_clean());
+    }
+
+    public function testEmitStopsWhenAStreamReadsNothingBeforeItsEnd(): void
+    {
+        $body = self::createStub(StreamInterface::class);
+        $body->method('isSeekable')->willReturn(false);
+        $body->method('isReadable')->willReturn(true);
+        $body->method('eof')->willReturn(false);
+        $body->method('read')->willReturn('');
+
+        ob_start();
+        $this->factory->fromGlobals();
+        $this->factory->emit(new Response(200, [], $body));
+
+        self::assertSame('', (string) ob_get_clean());
     }
 }

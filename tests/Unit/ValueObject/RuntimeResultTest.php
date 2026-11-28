@@ -27,4 +27,10 @@ final class RuntimeResultTest extends TestCase
     {
         self::assertSame(2.5, new RuntimeResult(DriverType::Swoole, 0, 0, 0.0, 2_621_440, 0.0)->memoryPeakMb());
     }
+
+    public function testMemoryPeakIsRoundedToTwoDecimals(): void
+    {
+        // 10^12 bytes = 953674.3164… MiB: the divisor and the precision both show.
+        self::assertSame(953674.32, new RuntimeResult(DriverType::Swoole, 0, 0, 0.0, 1_000_000_000_000, 0.0)->memoryPeakMb());
+    }
 }

@@ -106,6 +106,43 @@ final class RoadRunnerDriverTest extends TestCase
         }
     }
 
+    public function testStopIsRequestedOnceWhileRoadRunnerDrainsTheWorker(): void
+    {
+        // RoadRunner may hand over requests already dispatched before its
+        // stop command arrives; they are served without asking again.
+        $worker = $this->createMock(WorkerInterface::class);
+        $worker->expects($this->once())->method('stop');
+        $requests = array_map(static fn(int $i) => new ServerRequest('GET', "/{$i}"), range(1, 3));
+        $fake = new FakePsr7Worker([...$requests, null], $worker);
+
+        $driver = $this->driver($fake, new WorkerConfig(DriverType::RoadRunner, maxRequests: 1));
+        $driver->serve(new CallbackHandler(static fn() => new Response(200)));
+
+        self::assertCount(3, $fake->responses);
+        $recycling = array_values(array_filter(
+            $this->logger->records,
+            static fn(array $record): bool => ($record['context']['reason'] ?? null) === 'MaxRequests',
+        ));
+        self::assertCount(1, $recycling);
+    }
+
+    public function testCollectsGarbageAfterEveryResponse(): void
+    {
+        $requests = array_map(static fn(int $i) => new ServerRequest('GET', "/{$i}"), range(1, 3));
+        $fake = new FakePsr7Worker([...$requests, null], self::createStub(WorkerInterface::class));
+        $driver = $this->driver($fake, new WorkerConfig(DriverType::RoadRunner, maxRequests: 0));
+        $runs = gc_status()['runs'];
+
+        $driver->serve(new CallbackHandler(static function (): Response {
+            $cycle = new \stdClass();
+            $cycle->self = $cycle; // garbage only the cycle collector frees
+
+            return new Response(204);
+        }));
+
+        self::assertGreaterThanOrEqual(3, gc_status()['runs'] - $runs);
+    }
+
     private function driver(FakePsr7Worker $fake, WorkerConfig $config): RoadRunnerDriver
     {
         $lifecycle = new WorkerLifecycle($this->logger);
