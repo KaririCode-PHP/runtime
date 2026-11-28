@@ -1,22 +1,25 @@
 # QD-V433-COMPLIANCE: kariricode/runtime 4.0.5
 
-- **Status: PENDING** (automated gates)
+- **Status: PASS** (automated gates)
 - **Date:** 2026-11-28
 - **Component:** kariricode/runtime 4.0.5; kariricode/contract ^2.11 (2.12.1 locked); kariricode/exception ^2.0.2 (2.0.2 locked); psr/container ^2.0; psr/http-message ^2.0; psr/http-server-handler ^1.0; psr/log ^3.0
 - **Standards:** KaririCode Spec V4.3.3 §29 (gates) and §32 (supply chain); ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2; PSR-7, PSR-15
 - **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
-Every automated gate of §29.1 passes locally (§1). The status turns PASS
-when CI reports the same on PHP 8.4, and the suites on PHP 8.5 with the
-lowest dependencies, and FAIL if a gate fails. PASS covers the automated
-gates (G1, G4, G5, G6); G3 needs a second reviewer (§8). No score is
-assigned (E-006). This is the first quality record of the package; the
+Every automated gate of §29.1 passes, locally and in CI: run
+[46111787311](https://github.com/KaririCode-PHP/runtime/actions/runs/46111787311)
+passed the gates on PHP 8.4.28 and the suites on PHP 8.5.13 with the lowest
+dependencies, at `7b7a84e`. The status turns FAIL if a gate fails. PASS
+covers the automated gates (G1, G4, G5, G6); G3 needs a second reviewer
+(§8). No score is assigned (E-006). This is the first quality record of the package; the
 4.0.5 review of 2026-09-29 measured PHPUnit, PHPStan and PHP-CS-Fixer only
 (SPEC-001 §14).
 
 ## 1. Gates (Spec V4.3.3 §29.1)
 
-Measured locally on 2026-11-28 (§2).
+Measured locally on 2026-11-28 (§2). CI reported the same tests (182,
+1,930 assertions) and the same mutants (457: 437 killed, 5 timed out, 15
+escaped).
 
 | Gate | Command | Budget | Measured | Result |
 |---|---|---|---|---|
@@ -38,10 +41,17 @@ test polyfill (4), missing nyholm packages (2) and `Runtime::run()`, which
 exits (2). The integration suite covers the emission path end to end
 through PHP's built-in server, in a process of its own.
 
+The suites also pass against the lowest versions the constraints allow, in
+CI on PHP 8.5.13: kariricode/contract 2.11.0, kariricode/exception 2.0.2,
+psr/container 2.0.0, psr/http-message 2.0, psr/http-server-handler 1.0.2
+and psr/log 3.0.0, with the driver stacks at nyholm/psr7 1.8.2,
+nyholm/psr7-server 1.1.0, spiral/roadrunner-http 3.5.2 and
+spiral/roadrunner-worker 3.6.2.
+
 `composer sbom` wrote a CycloneDX 1.5 document with 6 runtime components
 (kariricode/contract 2.12.1, kariricode/exception 2.0.2, psr/container
 2.0.2, psr/http-message 2.0, psr/http-server-handler 1.0.2, psr/log 3.0.2)
-and 127 development components marked `excluded`.
+and 127 development components marked `excluded` (126 in CI).
 
 ## 2. Environment and Metadata
 
@@ -161,8 +171,7 @@ and cover `SwooleDriver::serve()`.
 
 | # | Item | Closes when |
 |---|---|---|
-| 1 | CI run on GitHub Actions | the workflow passes on `main`; this record then names the run and turns PASS |
-| 2 | G3: independent review for P0 findings | a second reviewer signs off |
-| 3 | The registry lists RT 9400–9499 as proposed | CODE-BLOCKS.md of kariricode/exception records the claim |
-| 4 | `SwooleDriver::serve()` is not executed by any suite | a CI job with ext-swoole runs a Swoole integration test |
-| 5 | 15 escaped mutants (§7) | each is killed by a test or stays documented as equivalent |
+| 1 | G3: independent review for P0 findings | a second reviewer signs off |
+| 2 | The registry lists RT 9400–9499 as proposed | CODE-BLOCKS.md of kariricode/exception records the claim |
+| 3 | `SwooleDriver::serve()` is not executed by any suite | a CI job with ext-swoole runs a Swoole integration test |
+| 4 | 15 escaped mutants (§7) | each is killed by a test or stays documented as equivalent |
