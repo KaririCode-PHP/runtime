@@ -23,6 +23,30 @@ use Throwable;
 // serve another request, and the exception ends it.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Isolates request state in a persistent worker: before() snapshots every
+ * registered Sandboxable service and after() restores them all, so state
+ * one request changes never reaches the next.
+ *
+ * Preconditions: requests run strictly one after another in the process
+ * (ADR-006); an identifier names one service, and registering it again
+ * replaces that service.
+ *
+ * Thread-safety: process-wide; not for interleaved requests such as
+ * Swoole coroutines.
+ *
+ * Side effects: after() calls restore() on every service, then raises
+ * SandboxException (RT_9430) naming each failure.
+ *
+ * Example:
+ *
+ *     $snapshots = $sandbox->before();
+ *     // … handle the request …
+ *     $sandbox->after($snapshots);
+ *
+ * References: ADR-002, ADR-006; SPEC-001 §5. ARFA 1.3 P1: request state
+ * as explicit values.
+ */
 final class RequestSandbox
 {
     /** @var array<string, Sandboxable> */

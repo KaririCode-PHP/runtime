@@ -40,6 +40,29 @@ use Swoole\Http\Server;
 // the last Set-Cookie. Selection is always explicit (never detected).
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Starts a Swoole (or OpenSwoole 22+) HTTP server in sequential mode, so
+ * each worker process serves one request at a time and the process-wide
+ * RequestSandbox stays sound.
+ *
+ * Preconditions: ext-swoole or ext-openswoole, nyholm/psr7 and
+ * nyholm/psr7-server; selected explicitly, never detected; the listen
+ * address, worker count, max_request and HTTP/2 come from WorkerConfig.
+ *
+ * Thread-safety: one instance per server; per-worker state is reset on
+ * workerStart, after the fork.
+ *
+ * Side effects: binds the listen address, forks worker processes and blocks
+ * in Server::start() until the server shuts down.
+ *
+ * Example:
+ *
+ *     Runtime::boot(new WorkerConfig(DriverType::Swoole, workers: 8, listen: '[::]:8080'))->run($kernel);
+ *
+ * References: ADR-006; SPEC-001 §4, §10. ARFA 1.3 P4: transport adapter.
+ *
+ * @see https://wiki.swoole.com/
+ */
 final class SwooleDriver implements RuntimeDriver
 {
     private WorkerConfig $config;

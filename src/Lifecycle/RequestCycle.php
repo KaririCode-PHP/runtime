@@ -27,6 +27,31 @@ use Throwable;
 // exception still propagates and ends the worker.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * The request bracket every driver shares: RequestBegin, sandbox capture,
+ * the handler, a generic 500 on failure, accounting, sandbox restore and
+ * RequestEnd, so counts and averages mean the same under every runtime.
+ *
+ * Preconditions: requests run one after another in the process; the
+ * callbacks handle the request and send the generic 500.
+ *
+ * Thread-safety: one instance per worker; its counters change only inside
+ * run().
+ *
+ * Side effects: emits lifecycle events, logs failures through PSR-3 and
+ * restores the sandbox; a failed restore propagates as SandboxException
+ * (RT_9430) after RequestEnd.
+ *
+ * Example:
+ *
+ *     $cycle->run(
+ *         handle: fn() => $factory->emit($handler->handle($factory->fromGlobals())),
+ *         respondWithServerError: fn() => $factory->emitServerError(),
+ *     );
+ *
+ * References: ADR-002, ADR-005; SPEC-001 §5. ARFA 1.3 P5: one accounting
+ * path.
+ */
 final class RequestCycle
 {
     public private(set) int $requestsHandled = 0;

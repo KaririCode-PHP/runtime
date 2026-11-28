@@ -23,6 +23,30 @@ use Throwable;
 // never take request handling down with it.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * The observability channel of a worker: lifecycle events for the hooks
+ * and structured PSR-3 records for failures and recycling.
+ *
+ * Preconditions: hooks are registered before the worker serves; failures
+ * are logged under the 'exception' context key PSR-3 reserves for
+ * Throwable objects.
+ *
+ * Thread-safety: one instance per worker; addHook() mutates it.
+ *
+ * Side effects: calls the hooks and writes to the logger; a hook that
+ * throws is logged and skipped. Nothing reaches the HTTP client.
+ *
+ * Example:
+ *
+ *     $lifecycle = new WorkerLifecycle($logger);
+ *     $lifecycle->addHook($metricsHook);
+ *     $lifecycle->emit(WorkerEvent::Started);
+ *
+ * References: SPEC-001 §8; PSR-3 §1.3 (exceptions in context). ARFA 1.3
+ * P5: observable lifecycle.
+ *
+ * @see https://www.php-fig.org/psr/psr-3/
+ */
 final class WorkerLifecycle
 {
     /** @var list<WorkerLifecycleHook> */

@@ -22,6 +22,29 @@ use KaririCode\Runtime\Exception\ConfigurationException;
 // environment is then ignored entirely.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Reads the runtime's settings from the process environment, or from an
+ * explicit map, and parses them strictly.
+ *
+ * Preconditions: names are the KARIRICODE_* variables and the markers the
+ * process managers set (FRANKENPHP_WORKER, RR_MODE); a value that is set
+ * but malformed fails with RT_9402 instead of falling back to the default.
+ *
+ * Thread-safety: immutable; reads the superglobals and getenv() on each
+ * call and caches nothing.
+ *
+ * Side effects: none; it never writes the environment.
+ *
+ * Example:
+ *
+ *     $environment = new Environment(['KARIRICODE_MAX_REQUESTS' => '1000']);
+ *     $maxRequests = $environment->integer('KARIRICODE_MAX_REQUESTS', 500);
+ *
+ * References: SPEC-001 §6; Spec V4.3.3 §8.3 (fail closed). ARFA 1.3 P1:
+ * configuration as an immutable value.
+ *
+ * @see https://www.php.net/manual/en/ini.core.php#ini.variables-order
+ */
 final readonly class Environment
 {
     /**
@@ -63,8 +86,8 @@ final readonly class Environment
             return $default;
         }
 
-        return filter_var(trim($value), FILTER_VALIDATE_INT, FILTER_NULL_ON_FAILURE)
-            ?? throw ConfigurationException::invalidEnvironmentValue($name, $value, 'an integer');
+        return filter_var(value: trim($value), filter: FILTER_VALIDATE_INT, options: FILTER_NULL_ON_FAILURE)
+            ?? throw ConfigurationException::invalidEnvironmentValue(name: $name, value: $value, expected: 'an integer');
     }
 
     public function boolean(string $name, bool $default): bool
@@ -75,11 +98,11 @@ final readonly class Environment
             return $default;
         }
 
-        return filter_var(trim($value), FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE)
+        return filter_var(value: trim($value), filter: FILTER_VALIDATE_BOOLEAN, options: FILTER_NULL_ON_FAILURE)
             ?? throw ConfigurationException::invalidEnvironmentValue(
-                $name,
-                $value,
-                'a boolean (true/false, 1/0, on/off, yes/no)',
+                name: $name,
+                value: $value,
+                expected: 'a boolean (true/false, 1/0, on/off, yes/no)',
             );
     }
 }

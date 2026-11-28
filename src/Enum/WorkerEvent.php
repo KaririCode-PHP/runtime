@@ -16,6 +16,27 @@ namespace KaririCode\Runtime\Enum;
 //   [MemoryLimitExceeded] → Stopping
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * The lifecycle events every driver emits, in a fixed order: Started, then
+ * per request RequestBegin, RequestFailed when the handler throws and
+ * RequestEnd, then MemoryLimitExceeded when it applies and Stopping.
+ *
+ * Preconditions: hooks may rely on the order above; the values are the
+ * labels written to logs and metrics.
+ *
+ * Thread-safety: an enum; immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     if (!$event->isContinuation()) {
+ *         $tracer->flush(); // the worker serves no more requests
+ *     }
+ *
+ * References: SPEC-001 §8; ARFA 1.3 E-003 (backed enum: an observability
+ * contract). ARFA 1.3 P5: observable lifecycle.
+ */
 enum WorkerEvent: string
 {
     case Started = 'worker.started';
@@ -28,6 +49,6 @@ enum WorkerEvent: string
     /** False for the events after which the worker serves no more requests. */
     public function isContinuation(): bool
     {
-        return !in_array($this, [self::Stopping, self::MemoryLimitExceeded], true);
+        return !in_array(needle: $this, haystack: [self::Stopping, self::MemoryLimitExceeded], strict: true);
     }
 }

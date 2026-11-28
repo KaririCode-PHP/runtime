@@ -25,6 +25,28 @@ use Psr\Http\Server\RequestHandlerInterface;
 // pm.max_requests) belongs to php-fpm, so configure() has nothing to do.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Serves the single request of a classic SAPI execution (PHP-FPM, CGI,
+ * mod_php, FrankenPHP classic mode) through the same RequestCycle as the
+ * persistent drivers.
+ *
+ * Preconditions: nyholm/psr7 and nyholm/psr7-server; process limits belong
+ * to php-fpm (pm.max_children, pm.max_requests), so configure() keeps
+ * nothing.
+ *
+ * Thread-safety: one request per process.
+ *
+ * Side effects: reads the superglobals and emits the response through the
+ * SAPI.
+ *
+ * Example:
+ *
+ *     Runtime::boot(new WorkerConfig(DriverType::PhpFpm))->run($kernel);
+ *
+ * References: ADR-001; SPEC-001 §4. ARFA 1.3 P4: transport adapter.
+ *
+ * @see https://www.php.net/manual/en/install.fpm.php
+ */
 final class PhpFpmDriver implements RuntimeDriver
 {
     private readonly RequestCycle $cycle;

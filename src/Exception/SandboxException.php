@@ -48,7 +48,7 @@ final class SandboxException extends RuntimeBase implements RuntimeException
      */
     private function __construct(array $serviceIds, string $message, Throwable $previous)
     {
-        parent::__construct(RtCode::SandboxRestoreFailed, $message, $previous);
+        parent::__construct(errorCode: RtCode::SandboxRestoreFailed, message: $message, previous: $previous);
         $this->serviceIds = $serviceIds;
     }
 

@@ -34,6 +34,32 @@ use Psr\Http\Message\StreamInterface;
 // the exception goes to PSR-3 (CWE-209, OWASP A05:2021).
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * The PSR-7 boundary of the runtime: builds server requests from the
+ * superglobals or from Swoole's arrays, emits responses through the SAPI,
+ * and holds the fixed 400 and 500 responses every driver shares.
+ *
+ * Preconditions: nyholm/psr7 for responses (RT_9403 otherwise) and
+ * nyholm/psr7-server for requests; emit() runs before any other output of
+ * the request.
+ *
+ * Thread-safety: one instance per worker; the request creator is built on
+ * first use and reused.
+ *
+ * Side effects: fromGlobals() opens an output buffer that emit() discards,
+ * so stray output cannot corrupt the status or the headers; emit() calls
+ * header() and http_response_code() and writes the body in chunks.
+ *
+ * Example:
+ *
+ *     $factory = new HttpMessageFactory();
+ *     $factory->emit($kernel->handle($factory->fromGlobals()));
+ *
+ * References: SPEC-001 §9; CWE-209 (no details in error responses).
+ * ARFA 1.3 P4: one HTTP boundary.
+ *
+ * @see https://github.com/Nyholm/psr7-server
+ */
 final class HttpMessageFactory
 {
     private const int CHUNK_BYTES = 8192;
@@ -137,9 +163,9 @@ final class HttpMessageFactory
     /** "content-type" → CONTENT_TYPE, "x-forwarded-for" → HTTP_X_FORWARDED_FOR. */
     private static function serverKey(int|string $header): string
     {
-        $key = strtoupper(str_replace('-', '_', (string) $header));
+        $key = strtoupper(str_replace(search: '-', replace: '_', subject: (string) $header));
 
-        return in_array($key, ['CONTENT_TYPE', 'CONTENT_LENGTH'], true) ? $key : 'HTTP_' . $key;
+        return in_array(needle: $key, haystack: ['CONTENT_TYPE', 'CONTENT_LENGTH'], strict: true) ? $key : 'HTTP_' . $key;
     }
 
     // ── Responses ────────────────────────────────────────────────────────
@@ -167,7 +193,7 @@ final class HttpMessageFactory
                 $replace = strcasecmp((string) $name, 'Set-Cookie') !== 0;
 
                 foreach ($values as $value) {
-                    header("{$name}: {$value}", $replace, $status);
+                    header(header: "{$name}: {$value}", replace: $replace, response_code: $status);
                     $replace = false;
                 }
             }

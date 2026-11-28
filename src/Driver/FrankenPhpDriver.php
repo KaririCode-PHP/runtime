@@ -36,6 +36,31 @@ use Psr\Http\Server\RequestHandlerInterface;
 // defined in classic mode, where FRANKENPHP_WORKER is absent.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Serves requests in FrankenPHP's worker mode: one frankenphp_handle_request()
+ * call per request, with garbage collection and the recycle decision in the
+ * loop after each response.
+ *
+ * Preconditions: FrankenPHP in worker mode (frankenphp_handle_request()
+ * defined and FRANKENPHP_WORKER set), nyholm/psr7 and nyholm/psr7-server;
+ * serve() outside the SAPI fails with RT_9401.
+ *
+ * Thread-safety: one instance per worker thread, serving one request at a
+ * time.
+ *
+ * Side effects: reads the superglobals FrankenPHP fills per request, emits
+ * the response through the SAPI, calls ignore_user_abort(true) and
+ * gc_collect_cycles().
+ *
+ * Example:
+ *
+ *     Runtime::boot(new WorkerConfig(DriverType::FrankenPhp, maxRequests: 1000))->run($kernel);
+ *
+ * References: ADR-003, ADR-005; SPEC-001 §4. ARFA 1.3 P4: transport
+ * adapter.
+ *
+ * @see https://frankenphp.dev/docs/worker/
+ */
 final class FrankenPhpDriver implements RuntimeDriver
 {
     private WorkerConfig $config;

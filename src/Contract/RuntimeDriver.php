@@ -27,6 +27,31 @@ use Psr\Http\Server\RequestHandlerInterface;
 //   metrics()      snapshot for this worker process
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * The transport port of the runtime: a driver turns what its server hands
+ * the worker into PSR-7 requests for a PSR-15 handler and writes the
+ * responses back, nothing more.
+ *
+ * Preconditions: isAvailable() is checked before construction; configure()
+ * runs once, before serve(); serve() returns when the worker must stop and
+ * never exits the process (ADR-005).
+ *
+ * Thread-safety: one driver per worker process; a driver serves one request
+ * at a time (ADR-006).
+ *
+ * Side effects: serve() reads from and writes to the server's transport and
+ * emits the lifecycle events through RequestCycle.
+ *
+ * Example:
+ *
+ *     $runtime = Runtime::boot(driverFactory: static fn(RequestSandbox $sandbox, WorkerLifecycle $lifecycle): RuntimeDriver
+ *         => new MyDriver($sandbox, $lifecycle));
+ *
+ * References: ADR-001, ADR-005; SPEC-001 §3, §4; Spec V4.3.3 §5. ARFA 1.3
+ * P4: transport behind one port.
+ *
+ * @see https://www.php-fig.org/psr/psr-15/
+ */
 interface RuntimeDriver
 {
     public static function isAvailable(): bool;

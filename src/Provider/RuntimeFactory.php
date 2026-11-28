@@ -19,6 +19,29 @@ use Psr\Log\NullLogger;
 // application registers there are the ones the runtime restores.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Builds a Runtime from any PSR-11 container, taking WorkerConfig,
+ * LoggerInterface and RequestSandbox from it when they are bound, so the
+ * services an application registers in the container's sandbox are the
+ * ones the runtime restores.
+ *
+ * Preconditions: entries bound under those class names hold instances of
+ * them; another type fails with RT_9420.
+ *
+ * Thread-safety: stateless.
+ *
+ * Side effects: boots the Runtime, which reads the environment when the
+ * container has no WorkerConfig.
+ *
+ * Example:
+ *
+ *     $runtime = (new RuntimeFactory())($container);
+ *
+ * References: ADR-004; Spec V4.3.3 §5. ARFA 1.3 P4: no framework
+ * required.
+ *
+ * @see https://www.php-fig.org/psr/psr-11/
+ */
 final class RuntimeFactory
 {
     public function __invoke(ContainerInterface $container): Runtime

@@ -4,332 +4,578 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Conformance;
 
-use BackedEnum;
-use FilesystemIterator;
-use KaririCode\Runtime\Exception\ConfigurationException;
-use KaririCode\Runtime\Exception\ContainerEntryException;
+use JsonException;
+use KaririCode\Contract\Exception\Configuration;
+use KaririCode\Contract\Exception\ContainerFailure;
+use KaririCode\Contract\Exception\NotFound;
+use KaririCode\Contract\Exception\Protocol;
+use KaririCode\Contract\Exception\Runtime;
+use KaririCode\Contract\Exception\Validation;
 use KaririCode\Runtime\Exception\RtCode;
-use KaririCode\Runtime\Exception\RuntimeException;
-use KaririCode\Runtime\Exception\SandboxException;
+use PhpParser\Node;
+use PhpParser\NodeFinder;
+use PhpParser\ParserFactory;
+use PhpToken;
+use PHPUnit\Framework\Attributes\CoversNothing;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
-use RecursiveDirectoryIterator;
-use RecursiveIteratorIterator;
 use ReflectionClass;
-use ReflectionMethod;
-use ReflectionNamedType;
-use ReflectionProperty;
-use SplFileInfo;
 
 /**
- * ARFA 1.3 / Spec V4.0 checklist as executable rules (E-006: conformance
- * is measured, never self-assessed). Run with `composer test-conformance`.
+ * Executable checks of the ARFA 1.3 and Spec V4.3.3 rules the package
+ * claims, so conformance is measured rather than asserted in prose.
  */
+#[CoversNothing]
 final class ArfaConformanceTest extends TestCase
 {
-    private const string NAMESPACE_ROOT = 'KaririCode\\Runtime\\';
+    private const string ROOT = __DIR__ . '/../..';
+
+    private const string SOURCE_NAMESPACE = 'KaririCode\\Runtime\\';
+
+    private const int ERROR_CODE_MIN = 9400;
+
+    private const int ERROR_CODE_MAX = 9499;
 
     private const int MARKER_WIDTH = 72;
 
-    // ── Rule 1 ───────────────────────────────────────────────────────────
+    /** Comment criteria C2–C5 of Spec V4.3.3 §17; C1 is the summary sentence that opens the docblock. */
+    private const array COMMENT_MARKERS = ['Preconditions:', 'Thread-safety:', 'Side effects:', 'Example', 'References:'];
 
-    public function testEverySourceFileDeclaresStrictTypes(): void
+    private const array FAMILIES = [Validation::class, NotFound::class, Configuration::class, Protocol::class, ContainerFailure::class, Runtime::class];
+
+    /** The eight gates of Spec V4.3.3 §29.1. */
+    private const array QUALITY_GATES = ['test', 'test-conformance', 'phpstan', 'psalm', 'cs-check', 'complexity', 'mutation', 'security'];
+
+    /** Backed enums, each with its E-003 justification: an external contract reads the value. */
+    private const array BACKED_ENUMS = ['Enum/DriverType.php', 'Enum/WorkerEvent.php', 'Exception/RtCode.php'];
+
+    /** The concrete exceptions of the package, each built by named constructors only. */
+    private const array EXCEPTIONS = ['ConfigurationException', 'ContainerEntryException', 'SandboxException'];
+
+    /** Where PSR-7 and PSR-15 types may appear: the transport side of ARFA 1.3 P4. */
+    private const string HTTP_SIDE = '#^(Driver/|Http/|Contract/RuntimeDriver\.php\z|Runtime\.php\z)#';
+
+    // ── Files ────────────────────────────────────────────────────────────
+
+    #[Test]
+    public function everySourceFileIsStrictAndDeclaresExactlyOneNamedType(): void
     {
-        foreach (self::sourceFiles() as $file) {
-            self::assertStringContainsString('declare(strict_types=1);', self::read($file), $file);
+        foreach (self::sourceFiles() as $relative => $code) {
+            self::assertStringStartsWith("<?php\n\ndeclare(strict_types=1);\n", $code, $relative);
+            self::assertSame(1, self::namedTypeDeclarations($code), $relative);
+            self::assertSame(basename($relative, '.php'), self::reflect($relative)->getShortName(), $relative);
         }
     }
 
-    // ── Rule 2 ───────────────────────────────────────────────────────────
-
-    public function testOneTypePerFileAtItsPsr4Path(): void
+    #[Test]
+    public function docblocksMeetTheFiveCommentCriteria(): void
     {
-        foreach (self::sourceFiles() as $file) {
-            self::assertSame(1, self::countDeclaredTypes($file), "{$file} must declare exactly one type");
-            self::assertTrue(self::typeExists(self::classNameOf($file)), "{$file} does not match its PSR-4 name");
+        foreach (self::sourceFiles() as $relative => $code) {
+            $doc = (string) self::reflect($relative)->getDocComment();
+            $summary = trim((string) preg_replace('#^/\*\*\s*\*\s*#', '', $doc));
+
+            self::assertNotSame('', $doc, $relative . ': C1 role');
+            self::assertDoesNotMatchRegularExpression('/^(Represents|This (class|interface|enum)|Class|Interface)\b/', $summary, $relative . ': C1 states a role, not a restatement');
+
+            foreach (self::COMMENT_MARKERS as $marker) {
+                self::assertStringContainsString($marker, $doc, $relative);
+            }
+
+            self::assertDoesNotMatchRegularExpression('/@(package|author|license)\b/', $code, $relative);
         }
     }
 
-    public function testEveryDirectoryIsAValidNamespaceSegment(): void
+    #[Test]
+    public function sectionMarkersAreSeventyTwoColumnsWide(): void
+    {
+        foreach ([...self::sourceFiles(), ...self::testFiles()] as $relative => $code) {
+            foreach (explode("\n", $code) as $number => $line) {
+                if (str_starts_with(ltrim($line), '// ─')) {
+                    self::assertSame(self::MARKER_WIDTH, mb_strlen(ltrim($line)), sprintf('%s:%d', $relative, $number + 1));
+                }
+            }
+        }
+    }
+
+    // ── Types ────────────────────────────────────────────────────────────
+
+    #[Test]
+    public function concreteClassesAreFinal(): void
+    {
+        foreach (self::sourceFiles() as $relative => $code) {
+            $type = self::reflect($relative);
+
+            if ($type->isInterface() || $type->isEnum() || $type->isAbstract()) {
+                continue;
+            }
+
+            self::assertTrue($type->isFinal(), $relative);
+        }
+    }
+
+    #[Test]
+    public function valueObjectsSnapshotsAndConfigurationAreFinalReadonly(): void
+    {
+        foreach (self::sourceFiles() as $relative => $code) {
+            if (preg_match('#^(ValueObject/|Configuration/|Sandbox/SandboxSnapshot\.php\z)#', $relative) !== 1) {
+                continue;
+            }
+
+            $type = self::reflect($relative);
+            self::assertTrue($type->isFinal() && $type->isReadOnly(), $relative);
+        }
+    }
+
+    #[Test]
+    public function readonlyClassesDeclareNoPropertyHooksPerErrataE040(): void
+    {
+        foreach (self::sourceFiles() as $relative => $code) {
+            $type = self::reflect($relative);
+
+            if (!$type->isReadOnly()) {
+                continue;
+            }
+
+            foreach ($type->getProperties() as $property) {
+                self::assertFalse($property->hasHooks(), $relative . '::$' . $property->getName());
+            }
+
+            self::assertSame(1, self::countTokens($code, T_READONLY), $relative . ': readonly repeated inside a readonly class');
+        }
+    }
+
+    #[Test]
+    public function classConstantsAreTyped(): void
+    {
+        foreach (self::sourceFiles() as $relative => $code) {
+            foreach (self::reflect($relative)->getReflectionConstants() as $constant) {
+                if ($constant->isEnumCase()) {
+                    continue;
+                }
+
+                self::assertTrue($constant->hasType(), $relative . '::' . $constant->getName());
+            }
+        }
+    }
+
+    #[Test]
+    public function inheritanceInsideThePackageIsAtMostTwoLevelsDeep(): void
+    {
+        foreach (self::sourceFiles() as $relative => $code) {
+            $depth = 1;
+
+            for ($parent = self::reflect($relative)->getParentClass(); $parent !== false; $parent = $parent->getParentClass()) {
+                if (str_starts_with($parent->getName(), self::SOURCE_NAMESPACE)) {
+                    ++$depth;
+                }
+            }
+
+            self::assertLessThanOrEqual(2, $depth, $relative);
+        }
+    }
+
+    #[Test]
+    public function noTypeKeepsMutableStaticState(): void
+    {
+        foreach (self::sourceFiles() as $relative => $code) {
+            foreach (self::reflect($relative)->getProperties() as $property) {
+                self::assertFalse($property->isStatic(), $relative . '::$' . $property->getName());
+            }
+
+            self::assertSame(0, preg_match('/^\s*static \$/m', $code), $relative . ': static variable');
+        }
+    }
+
+    #[Test]
+    public function namesAndMethodsAvoidTheForbiddenPatterns(): void
+    {
+        $forbiddenMethods = ['toarray', 'fromarray', 'jsonserialize', 'tojson', '__get', '__set', '__isset', '__unset', '__call', '__callstatic'];
+
+        foreach (self::sourceFiles() as $relative => $code) {
+            $type = self::reflect($relative);
+            self::assertDoesNotMatchRegularExpression('/(Interface|Manager|Helper|Util|Utils)\z/', $type->getShortName(), $relative);
+            self::assertNotContains('JsonSerializable', $type->getInterfaceNames(), $relative);
+
+            foreach ($type->getMethods() as $method) {
+                self::assertNotContains(strtolower($method->getName()), $forbiddenMethods, $relative);
+            }
+        }
+    }
+
+    #[Test]
+    public function regexesAnchorTheEndWithBackslashZ(): void
+    {
+        foreach (self::sourceFiles() as $relative => $code) {
+            foreach (PhpToken::tokenize($code) as $token) {
+                if ($token->is(T_CONSTANT_ENCAPSED_STRING) && preg_match("#^'/\\^#", $token->text) === 1) {
+                    self::assertStringEndsWith('\z/\'', $token->text, $relative);
+                }
+            }
+        }
+
+        $this->addToAssertionCount(1);
+    }
+
+    #[Test]
+    public function callSitesWithThreeOrMoreArgumentsNameThem(): void
+    {
+        $parser = (new ParserFactory())->createForNewestSupportedVersion();
+        $finder = new NodeFinder();
+        $offenders = [];
+        $checked = 0;
+
+        foreach (self::sourceFiles() as $relative => $code) {
+            foreach ($finder->findInstanceOf($parser->parse($code) ?? [], Node\Expr\CallLike::class) as $call) {
+                if ($call->isFirstClassCallable() || count($call->getArgs()) < 3 || self::isExemptFromNamedArguments($call)) {
+                    continue;
+                }
+
+                ++$checked;
+
+                foreach ($call->getArgs() as $argument) {
+                    if ($argument->name === null && !$argument->unpack) {
+                        $offenders[] = sprintf('%s:%d', $relative, $call->getStartLine());
+
+                        break;
+                    }
+                }
+            }
+        }
+
+        self::assertGreaterThan(0, $checked);
+        self::assertSame([], $offenders, 'Spec V4.3.3 §30: name the arguments of every call with three or more.');
+    }
+
+    #[Test]
+    public function contractsAreInterfaces(): void
+    {
+        foreach (self::sourceFiles() as $relative => $code) {
+            if (str_starts_with($relative, 'Contract/')) {
+                self::assertTrue(self::reflect($relative)->isInterface(), $relative);
+            }
+        }
+    }
+
+    /**
+     * ARFA 1.3 P4: PSR-7 and PSR-15 types stay on the transport side (the
+     * drivers, HttpMessageFactory, the RuntimeDriver port and the
+     * composition root); the sandbox, the lifecycle, the configuration and
+     * the values never see them.
+     */
+    #[Test]
+    public function httpMessageTypesStayOnTheTransportSide(): void
+    {
+        $checked = 0;
+
+        foreach (self::sourceFiles() as $relative => $code) {
+            if (preg_match(self::HTTP_SIDE, $relative) !== 1) {
+                ++$checked;
+                self::assertStringNotContainsString('Psr\\Http\\', $code, $relative);
+            }
+        }
+
+        self::assertGreaterThan(0, $checked);
+    }
+
+    #[Test]
+    public function enumsArePureUnlessAnExternalContractNeedsABackingType(): void
+    {
+        foreach (self::sourceFiles() as $relative => $code) {
+            $name = self::reflect($relative)->getName();
+
+            if (enum_exists($name)) {
+                $backed = in_array(needle: $relative, haystack: self::BACKED_ENUMS, strict: true);
+                self::assertSame($backed, (new \ReflectionEnum($name))->isBacked(), $relative . ': E-003');
+
+                if ($backed) {
+                    self::assertStringContainsString('E-003', $code, $relative . ': the justification is written down');
+                }
+            }
+        }
+    }
+
+    #[Test]
+    public function everyDirectoryIsANamespaceSegment(): void
     {
         foreach (['src', 'tests'] as $root) {
-            $directories = new RecursiveIteratorIterator(
-                new RecursiveDirectoryIterator(self::path($root), FilesystemIterator::SKIP_DOTS),
-                RecursiveIteratorIterator::SELF_FIRST,
+            $iterator = new \RecursiveIteratorIterator(
+                new \RecursiveDirectoryIterator(self::ROOT . '/' . $root, \FilesystemIterator::SKIP_DOTS),
+                \RecursiveIteratorIterator::SELF_FIRST,
             );
 
-            foreach ($directories as $entry) {
-                if ($entry instanceof SplFileInfo && $entry->isDir()) {
-                    self::assertMatchesRegularExpression('/^[A-Z][A-Za-z0-9]*$/', $entry->getFilename(), $entry->getPathname());
+            foreach ($iterator as $entry) {
+                if ($entry instanceof \SplFileInfo && $entry->isDir()) {
+                    self::assertMatchesRegularExpression('/\A[A-Z][A-Za-z0-9]*\z/', $entry->getFilename(), $entry->getPathname());
                 }
             }
         }
     }
 
-    // ── Rule 3 ───────────────────────────────────────────────────────────
-
-    public function testConcreteClassesAreFinal(): void
+    /** Public data is read through properties and hooks, not get/set methods. */
+    #[Test]
+    public function publicMethodsAreNotAccessors(): void
     {
-        foreach (self::reflectedTypes() as $type) {
-            if (!$type->isInterface() && !$type->isEnum() && !$type->isAbstract()) {
-                self::assertTrue($type->isFinal(), "{$type->getName()} must be final");
-            }
-        }
-    }
+        foreach (self::sourceFiles() as $relative => $code) {
+            $type = self::reflect($relative);
 
-    // ── Rule 4 ───────────────────────────────────────────────────────────
-
-    public function testValueObjectsAreReadonly(): void
-    {
-        foreach (self::reflectedTypes() as $type) {
-            $isValueObject = str_contains($type->getName(), '\\ValueObject\\')
-                || str_ends_with($type->getName(), '\\SandboxSnapshot');
-
-            if ($isValueObject) {
-                self::assertTrue($type->isReadOnly(), "{$type->getName()} must be a readonly class");
-            }
-        }
-    }
-
-    // ── Rule 5 ───────────────────────────────────────────────────────────
-
-    public function testNoSerializationAntipatterns(): void
-    {
-        foreach (self::reflectedTypes() as $type) {
-            foreach (['toArray', 'fromArray', 'jsonSerialize'] as $forbidden) {
-                self::assertFalse($type->hasMethod($forbidden), "{$type->getName()}::{$forbidden}() is forbidden (E-001)");
-            }
-        }
-    }
-
-    // ── Rule 6 ───────────────────────────────────────────────────────────
-
-    public function testNamingConventions(): void
-    {
-        foreach (self::reflectedTypes() as $type) {
-            $short = $type->getShortName();
-
-            if ($type->isInterface()) {
-                self::assertStringEndsNotWith('Interface', $short, "{$short}: contracts carry no suffix");
-            }
-
-            self::assertDoesNotMatchRegularExpression('/(Manager|Helper|Util)s?$/', $short, "{$short}: vague name");
-        }
-    }
-
-    // ── Rule 7 ───────────────────────────────────────────────────────────
-
-    public function testBackedEnumsDocumentTheirE003Justification(): void
-    {
-        foreach (self::reflectedTypes() as $type) {
-            if ($type->isEnum() && $type->implementsInterface(BackedEnum::class)) {
-                $file = (string) $type->getFileName();
-                self::assertStringContainsString('E-003', self::read($file), "{$type->getName()} needs an E-003 note");
-            }
-        }
-    }
-
-    // ── Rule 8 ───────────────────────────────────────────────────────────
-
-    public function testSectionMarkersAreExactly72Columns(): void
-    {
-        foreach ([...self::sourceFiles(), ...self::phpFiles('tests')] as $file) {
-            foreach (explode("\n", self::read($file)) as $number => $line) {
-                $content = ltrim($line);
-
-                if (preg_match('/^\/\/ ─/u', $content) === 1) {
-                    $width = mb_strlen(rtrim($content));
-                    self::assertSame(self::MARKER_WIDTH, $width, sprintf('%s:%d', $file, $number + 1));
+            foreach ($type->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+                if ($method->getDeclaringClass()->getName() === $type->getName()) {
+                    self::assertDoesNotMatchRegularExpression('/\A(get|set)[A-Z]/', $method->getName(), $relative . '::' . $method->getName());
                 }
             }
         }
     }
 
-    // ── Rule 9 ───────────────────────────────────────────────────────────
+    // ── Errors ───────────────────────────────────────────────────────────
 
-    public function testErrorCodesStayInsideTheAllocatedBlock(): void
+    #[Test]
+    public function errorCodesAreUniqueAndInsideTheReservedBlock(): void
     {
-        $block = RtCode::block();
+        $codes = [];
 
-        foreach ([ConfigurationException::class, ContainerEntryException::class, SandboxException::class] as $class) {
-            $factories = array_filter(
-                (new ReflectionClass($class))->getMethods(ReflectionMethod::IS_PUBLIC),
-                static fn(ReflectionMethod $method): bool => $method->isStatic() && $method->getDeclaringClass()->getName() === $class,
-            );
-            self::assertNotEmpty($factories, $class);
-
-            foreach ($factories as $factory) {
-                $exception = $factory->invokeArgs(null, self::syntheticArguments($factory));
-                self::assertInstanceOf(RuntimeException::class, $exception);
-
-                $code = $exception->getCode();
-                self::assertTrue($block->contains($code), $factory->getName());
-                self::assertStringStartsWith("[RT_{$code}] ", $exception->getMessage(), $factory->getName());
-            }
-        }
-    }
-
-    // ── Rule 10 ──────────────────────────────────────────────────────────
-
-    public function testComposerDeclaresArfaConformance(): void
-    {
-        $composer = json_decode(self::read(self::path('composer.json')), true, flags: JSON_THROW_ON_ERROR);
-        $extra = is_array($composer) ? ($composer['extra'] ?? null) : null;
-        $kariricode = is_array($extra) ? ($extra['kariricode'] ?? null) : null;
-
-        if (!is_array($kariricode)) {
-            self::fail('composer.json must declare extra.kariricode (Spec V4.3.3 §29.3 G4, E-044)');
+        foreach (RtCode::cases() as $case) {
+            self::assertGreaterThanOrEqual(self::ERROR_CODE_MIN, $case->value);
+            self::assertLessThanOrEqual(self::ERROR_CODE_MAX, $case->value);
+            $codes[$case->value] = $case->name;
         }
 
-        $arfa = $kariricode['arfa'] ?? null;
-        self::assertIsArray($arfa);
-        self::assertSame('1.3', $arfa['version'] ?? null);
-        self::assertContains($arfa['level'] ?? null, [1, 2], 'ARFA 1.3 defines levels 1 and 2 only (E-009)');
-        self::assertSame('4.3.3', $kariricode['spec'] ?? null);
+        self::assertCount(8, $codes);
+        self::assertSame('RT', RtCode::prefix());
+        self::assertSame([self::ERROR_CODE_MIN, self::ERROR_CODE_MAX], [RtCode::block()->first, RtCode::block()->last]);
     }
 
-    // ── Rule 11 ──────────────────────────────────────────────────────────
-
-    public function testNoStaticMutableState(): void
+    #[Test]
+    public function exceptionsAreBuiltOnlyByTheirNamedConstructors(): void
     {
-        foreach (self::reflectedTypes() as $type) {
-            self::assertSame([], $type->getProperties(ReflectionProperty::IS_STATIC), "{$type->getName()} holds static state");
-        }
-    }
-
-    // ── Rule 12 ──────────────────────────────────────────────────────────
-
-    public function testNoAccessorMethods(): void
-    {
-        foreach (self::reflectedTypes() as $type) {
-            foreach ($type->getMethods(ReflectionMethod::IS_PUBLIC) as $method) {
-                if ($method->getDeclaringClass()->getName() !== $type->getName()) {
-                    continue; // inherited from PHP (e.g. Exception::getMessage)
+        foreach (self::sourceFiles() as $relative => $code) {
+            foreach (self::EXCEPTIONS as $exception) {
+                if ($relative === 'Exception/' . $exception . '.php') {
+                    continue;
                 }
 
-                self::assertDoesNotMatchRegularExpression(
-                    '/^(get|set)[A-Z]/',
-                    $method->getName(),
-                    "{$type->getName()}::{$method->getName()}() — use asymmetric visibility or a get hook",
-                );
+                self::assertDoesNotMatchRegularExpression('/\bnew\s+' . $exception . '\s*\(/', $code, $relative . ' builds ' . $exception . ' directly');
             }
         }
     }
 
-    // ── Discovery ────────────────────────────────────────────────────────
+    #[Test]
+    public function everyConcreteExceptionBelongsToExactlyOneContractFamily(): void
+    {
+        $checked = 0;
+
+        foreach (self::sourceFiles() as $relative => $code) {
+            $type = self::reflect($relative);
+
+            if (!str_starts_with($relative, 'Exception/') || $type->isAbstract() || $type->isEnum() || $type->isInterface()) {
+                continue;
+            }
+
+            ++$checked;
+            $families = array_filter(self::FAMILIES, static fn(string $family): bool => $type->implementsInterface($family));
+            self::assertCount(1, $families, $relative);
+        }
+
+        self::assertSame(count(self::EXCEPTIONS), $checked);
+    }
+
+    // ── Package metadata and supply chain ────────────────────────────────
+
+    #[Test]
+    public function composerDeclaresArfaAsvsAndSpecVersions(): void
+    {
+        $composer = self::composer();
+
+        self::assertSame(
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.3.3', 'error-code-range' => 'RT 9400–9499'],
+            self::at($composer, 'extra', 'kariricode'),
+            'Spec V4.3.3 E-044 and gate G4',
+        );
+        self::assertSame('^2.11', self::at($composer, 'require', 'kariricode/contract'));
+        self::assertSame('^2.0.2', self::at($composer, 'require', 'kariricode/exception'));
+        self::assertSame('^2.0', self::at($composer, 'require', 'psr/container'));
+        self::assertSame('^2.0', self::at($composer, 'require', 'psr/http-message'));
+        self::assertSame('^1.0', self::at($composer, 'require', 'psr/http-server-handler'));
+        self::assertSame('^3.0', self::at($composer, 'require', 'psr/log'));
+
+        // Spec V4.3.3 §31: PHP, kariricode/contract, kariricode/exception and PSR interfaces only.
+        $runtime = array_keys((array) self::at($composer, 'require'));
+        self::assertSame([], array_values(array_filter($runtime, static fn(string $package): bool => preg_match('#\A(php|psr/[a-z-]+|kariricode/(contract|exception))\z#', $package) !== 1)));
+
+        foreach (['require', 'require-dev', 'suggest'] as $section) {
+            self::assertNull(self::at($composer, $section, 'kariricode/framework'), $section);
+        }
+    }
+
+    #[Test]
+    public function composerExposesTheQualityGates(): void
+    {
+        $scripts = self::at(self::composer(), 'scripts');
+        self::assertIsArray($scripts);
+
+        foreach ([...self::QUALITY_GATES, 'sbom', 'check'] as $gate) {
+            self::assertArrayHasKey($gate, $scripts, 'composer ' . $gate);
+        }
+    }
+
+    #[Test]
+    public function supplyChainIsPinned(): void
+    {
+        self::assertDoesNotMatchRegularExpression('#^/?composer\.lock$#m', self::document('.gitignore'), 'composer.lock is committed (Spec V4.3.3 §32)');
+        $workflows = self::glob('/.github/workflows/*.yml');
+        self::assertNotEmpty($workflows);
+        $actions = 0;
+
+        foreach ($workflows as $workflow) {
+            foreach (self::lines($workflow) as $number => $line) {
+                $where = basename($workflow) . ':' . ($number + 1);
+
+                if (preg_match('/^\s*(?:-\s*)?uses:\s*(\S+)/', $line, $match) === 1) {
+                    ++$actions;
+                    self::assertMatchesRegularExpression('/@[0-9a-f]{40}\z/', $match[1], $where . ': action pinned by commit SHA');
+                }
+
+                if (preg_match('/^\s*image:\s*(\S+)/', $line, $match) === 1) {
+                    self::assertMatchesRegularExpression('/@sha256:[0-9a-f]{64}\z/', $match[1], $where . ': image pinned by digest');
+                }
+            }
+        }
+
+        self::assertGreaterThan(0, $actions);
+    }
+
+    // ── Helpers ──────────────────────────────────────────────────────────
 
     /**
-     * @return list<string>
+     * printf-family values are variadic and have no names. Vendor APIs stay
+     * positional (E-043): Swoole's server, whose parameter names differ in
+     * OpenSwoole, spiral's PSR7Worker and nyholm's ServerRequestCreator.
      */
+    private static function isExemptFromNamedArguments(Node\Expr\CallLike $call): bool
+    {
+        if ($call instanceof Node\Expr\FuncCall) {
+            return $call->name instanceof Node\Name && in_array(needle: $call->name->toLowerString(), haystack: ['sprintf', 'printf', 'vsprintf'], strict: true);
+        }
+
+        if ($call instanceof Node\Expr\New_) {
+            return $call->class instanceof Node\Name && in_array(needle: $call->class->toString(), haystack: ['Server', 'PSR7Worker', 'ServerRequestCreator'], strict: true);
+        }
+
+        return $call instanceof Node\Expr\MethodCall
+            && $call->name instanceof Node\Identifier
+            && $call->name->toString() === 'fromArrays';
+    }
+
+    /** @return list<string> */
+    private static function glob(string $pattern): array
+    {
+        $paths = glob(self::ROOT . $pattern);
+
+        return $paths === false ? [] : $paths;
+    }
+
+    /** @return list<string> */
+    private static function lines(string $path): array
+    {
+        $lines = file($path);
+
+        return $lines === false ? [] : $lines;
+    }
+
+    /** @return array<mixed> */
+    private static function composer(): array
+    {
+        try {
+            $composer = json_decode(self::document('composer.json'), true, 32, JSON_THROW_ON_ERROR);
+        } catch (JsonException $error) {
+            self::fail('composer.json is not valid JSON: ' . $error->getMessage());
+        }
+
+        self::assertIsArray($composer);
+
+        return $composer;
+    }
+
+    private static function at(mixed $data, string ...$keys): mixed
+    {
+        foreach ($keys as $key) {
+            if (!is_array($data) || !array_key_exists($key, $data)) {
+                return null;
+            }
+
+            $data = $data[$key];
+        }
+
+        return $data;
+    }
+
+    private static function document(string $relative): string
+    {
+        $path = self::ROOT . '/' . $relative;
+        self::assertFileExists($path);
+
+        return (string) file_get_contents($path);
+    }
+
+    /** @return array<string, string> path relative to src/ => contents */
     private static function sourceFiles(): array
     {
-        return self::phpFiles('src');
+        return self::phpFiles(self::ROOT . '/src');
     }
 
-    /**
-     * @return list<string>
-     */
-    private static function phpFiles(string $root): array
+    /** @return array<string, string> */
+    private static function testFiles(): array
+    {
+        return self::phpFiles(self::ROOT . '/tests');
+    }
+
+    /** @return array<string, string> */
+    private static function phpFiles(string $directory): array
     {
         $files = [];
-        $iterator = new RecursiveIteratorIterator(new RecursiveDirectoryIterator(self::path($root), FilesystemIterator::SKIP_DOTS));
+        $root = (string) realpath($directory);
+        $iterator = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($root, \FilesystemIterator::SKIP_DOTS));
 
-        foreach ($iterator as $entry) {
-            if ($entry instanceof SplFileInfo && $entry->getExtension() === 'php') {
-                $files[] = $entry->getPathname();
+        foreach ($iterator as $file) {
+            if ($file instanceof \SplFileInfo && $file->getExtension() === 'php') {
+                $files[substr($file->getPathname(), strlen($root) + 1)] = (string) file_get_contents($file->getPathname());
             }
         }
 
-        sort($files);
+        ksort($files);
+        self::assertNotEmpty($files);
 
         return $files;
     }
 
-    /**
-     * @return list<ReflectionClass<object>>
-     */
-    private static function reflectedTypes(): array
+    /** @return ReflectionClass<object> */
+    private static function reflect(string $relative): ReflectionClass
     {
-        $types = [];
+        $name = self::SOURCE_NAMESPACE . str_replace('/', '\\', substr($relative, 0, -4));
+        self::assertTrue(class_exists($name) || interface_exists($name) || enum_exists($name), $name);
 
-        foreach (self::sourceFiles() as $file) {
-            $name = self::classNameOf($file);
-
-            if (self::typeExists($name)) {
-                /** @var class-string $name */
-                $types[] = new ReflectionClass($name);
-            }
-        }
-
-        return $types;
+        return new ReflectionClass($name);
     }
 
-    private static function classNameOf(string $file): string
+    private static function namedTypeDeclarations(string $code): int
     {
-        $relative = substr($file, strlen(self::path('src')) + 1, -4);
-
-        return self::NAMESPACE_ROOT . str_replace('/', '\\', $relative);
-    }
-
-    private static function typeExists(string $name): bool
-    {
-        return class_exists($name) || interface_exists($name) || enum_exists($name) || trait_exists($name);
-    }
-
-    private static function countDeclaredTypes(string $file): int
-    {
-        $tokens = token_get_all(self::read($file));
+        $tokens = array_values(array_filter(PhpToken::tokenize($code), static fn(PhpToken $token): bool => !$token->isIgnorable()));
         $count = 0;
-        $previous = null;
 
-        foreach ($tokens as $token) {
-            if (is_array($token) && in_array($token[0], [T_WHITESPACE, T_COMMENT, T_DOC_COMMENT], true)) {
-                continue;
-            }
+        foreach ($tokens as $index => $token) {
+            $declares = $token->is([T_CLASS, T_INTERFACE, T_ENUM, T_TRAIT]);
+            $previous = $tokens[$index - 1] ?? null;
+            $next = $tokens[$index + 1] ?? null;
 
-            $isDeclaration = is_array($token) && in_array($token[0], [T_CLASS, T_INTERFACE, T_TRAIT, T_ENUM], true);
-            $afterScopeOrNew = is_array($previous) && in_array($previous[0], [T_DOUBLE_COLON, T_NEW], true);
-
-            if ($isDeclaration && !$afterScopeOrNew) {
+            if ($declares && $previous?->is([T_DOUBLE_COLON, T_NEW]) !== true && $next?->is(T_STRING) === true) {
                 ++$count;
             }
-
-            $previous = $token;
         }
 
         return $count;
     }
 
-    /**
-     * @return list<mixed>
-     */
-    private static function syntheticArguments(ReflectionMethod $method): array
+    private static function countTokens(string $code, int $kind): int
     {
-        $arguments = [];
-
-        foreach ($method->getParameters() as $parameter) {
-            $type = $parameter->getType();
-            $name = $type instanceof ReflectionNamedType ? $type->getName() : 'string';
-
-            $arguments[] = match ($name) {
-                'array' => ['service'],
-                'int' => 1,
-                'string' => 'value',
-                default => new \RuntimeException('cause'),
-            };
-        }
-
-        return $arguments;
-    }
-
-    private static function path(string $relative): string
-    {
-        return dirname(__DIR__, 2) . '/' . $relative;
-    }
-
-    private static function read(string $file): string
-    {
-        $contents = file_get_contents($file);
-
-        return is_string($contents) ? $contents : '';
+        return count(array_filter(PhpToken::tokenize($code), static fn(PhpToken $token): bool => $token->is($kind)));
     }
 }

@@ -30,6 +30,27 @@ use KaririCode\Runtime\Exception\ConfigurationException;
 // `request_terminate_timeout`), which can interrupt a running request.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * The settings of a worker, each honoured by the drivers listed above:
+ * driver, worker count, requests and memory before recycling, listen
+ * address and HTTP/2.
+ *
+ * Preconditions: workers ≥ 1, maxRequests ≥ 0, memoryLimitMb ≥ 0 and a
+ * valid listen address (RT_9410, RT_9411); fromEnvironment() reads the
+ * KARIRICODE_* variables strictly.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none; fromEnvironment() reads the environment and
+ * memory_limit.
+ *
+ * Example:
+ *
+ *     $config = new WorkerConfig(DriverType::RoadRunner, maxRequests: 1000, memoryLimitMb: 256);
+ *     $reason = $config->recycleReason(1000, memory_get_usage(true)); // RecycleReason::MaxRequests
+ *
+ * References: ADR-003; SPEC-001 §6, §10. ARFA 1.3 P1: immutable value.
+ */
 final readonly class WorkerConfig
 {
     private const int BYTES_PER_MEGABYTE = 1_048_576;
@@ -49,15 +70,15 @@ final readonly class WorkerConfig
         public int $memoryLimitMb = 0,
     ) {
         if ($workers < 1) {
-            throw ConfigurationException::invalidWorkerSetting('workers', 'at least 1', $workers);
+            throw ConfigurationException::invalidWorkerSetting(setting: 'workers', expected: 'at least 1', value: $workers);
         }
 
         if ($maxRequests < 0) {
-            throw ConfigurationException::invalidWorkerSetting('maxRequests', '0 or more', $maxRequests);
+            throw ConfigurationException::invalidWorkerSetting(setting: 'maxRequests', expected: '0 or more', value: $maxRequests);
         }
 
         if ($memoryLimitMb < 0) {
-            throw ConfigurationException::invalidWorkerSetting('memoryLimitMb', '0 or more', $memoryLimitMb);
+            throw ConfigurationException::invalidWorkerSetting(setting: 'memoryLimitMb', expected: '0 or more', value: $memoryLimitMb);
         }
 
         ListenAddress::fromString($listen);

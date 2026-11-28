@@ -27,6 +27,27 @@ use KaririCode\Runtime\Exception\ConfigurationException;
 // no marker proving the process should become one. Select it explicitly.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Names the worker runtime and detects it from the markers the process
+ * managers set.
+ *
+ * Preconditions: an explicit KARIRICODE_RUNTIME_DRIVER wins over detection;
+ * an unknown name fails with RT_9400, and a RoadRunner worker started for
+ * another plugin with RT_9401.
+ *
+ * Thread-safety: an enum; immutable.
+ *
+ * Side effects: none; detection only reads the environment.
+ *
+ * Example:
+ *
+ *     $driver = DriverType::fromEnvironment();
+ *     $persistent = $driver->isPersistent(); // false only for PhpFpm
+ *
+ * References: ADR-001; SPEC-001 §4, §6; ARFA 1.3 E-003 (backed enum).
+ *
+ * @see https://frankenphp.dev/docs/worker/
+ */
 enum DriverType: string
 {
     case FrankenPhp = 'frankenphp';

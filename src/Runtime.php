@@ -40,6 +40,28 @@ use Psr\Log\NullLogger;
 // process-global registry.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * The composition root of a worker: resolves the driver, wires the shared
+ * sandbox and lifecycle, serves until the driver's loop ends and exits so
+ * the process manager starts a fresh worker.
+ *
+ * Preconditions: a detected or explicit driver must have its requirements,
+ * or boot() fails with RT_9401; there is no fallback driver. A custom
+ * driver comes from $driverFactory, with the same sandbox and lifecycle.
+ *
+ * Thread-safety: one instance per worker process.
+ *
+ * Side effects: run() serves requests and ends the process with exit(0).
+ *
+ * Example:
+ *
+ *     $runtime = Runtime::boot();
+ *     $runtime->sandbox->register('tenant', $tenantRegistry);
+ *     $runtime->run($kernel); // never returns
+ *
+ * References: ADR-001, ADR-005; SPEC-001 §2. ARFA 1.3 P1: an explicit
+ * composition root.
+ */
 final class Runtime
 {
     public readonly RequestSandbox $sandbox;
@@ -70,7 +92,7 @@ final class Runtime
      * @param RequestSandbox $sandbox pass the container's instance so services it registers are isolated
      * @param (Closure(RequestSandbox, WorkerLifecycle): RuntimeDriver)|null $driverFactory custom driver
      *
-     * @throws ConfigurationException RT_9400, RT_9401 or RT_9402 on configuration or driver problems
+     * @throws ConfigurationException RT_9400 to RT_9402, RT_9410 or RT_9411 on configuration or driver problems
      */
     public static function boot(
         ?WorkerConfig $config = null,
@@ -78,7 +100,7 @@ final class Runtime
         RequestSandbox $sandbox = new RequestSandbox(),
         ?Closure $driverFactory = null,
     ): self {
-        return new self($config ?? WorkerConfig::fromEnvironment(), $logger, $sandbox, $driverFactory);
+        return new self(config: $config ?? WorkerConfig::fromEnvironment(), logger: $logger, sandbox: $sandbox, driverFactory: $driverFactory);
     }
 
     /**
@@ -120,10 +142,10 @@ final class Runtime
         $messageFactory = new HttpMessageFactory();
 
         return match ($type) {
-            DriverType::FrankenPhp => new FrankenPhpDriver($this->sandbox, $this->lifecycle, $messageFactory),
-            DriverType::RoadRunner => new RoadRunnerDriver($this->sandbox, $this->lifecycle, $messageFactory),
-            DriverType::Swoole => new SwooleDriver($this->sandbox, $this->lifecycle, $messageFactory),
-            DriverType::PhpFpm => new PhpFpmDriver($this->sandbox, $this->lifecycle, $messageFactory),
+            DriverType::FrankenPhp => new FrankenPhpDriver(sandbox: $this->sandbox, lifecycle: $this->lifecycle, messageFactory: $messageFactory),
+            DriverType::RoadRunner => new RoadRunnerDriver(sandbox: $this->sandbox, lifecycle: $this->lifecycle, messageFactory: $messageFactory),
+            DriverType::Swoole => new SwooleDriver(sandbox: $this->sandbox, lifecycle: $this->lifecycle, messageFactory: $messageFactory),
+            DriverType::PhpFpm => new PhpFpmDriver(sandbox: $this->sandbox, lifecycle: $this->lifecycle, messageFactory: $messageFactory),
         };
     }
 

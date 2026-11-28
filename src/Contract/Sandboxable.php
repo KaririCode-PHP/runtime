@@ -14,6 +14,27 @@ use KaririCode\Runtime\Sandbox\SandboxSnapshot;
 // tenant, identity, locale…), not caches that are meant to persist.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * The port of a service whose request-scoped state the RequestSandbox
+ * captures before each request and puts back after it, in a worker that
+ * serves many requests.
+ *
+ * Preconditions: snapshot() captures only what a request may change
+ * (tenant, identity, locale), never caches or pools meant to persist;
+ * restore() accepts the snapshot the same service produced.
+ *
+ * Thread-safety: called by the worker between requests, one request at a
+ * time (ADR-006).
+ *
+ * Side effects: restore() overwrites the service's request state.
+ *
+ * Example:
+ *
+ *     $runtime->sandbox->register('tenant', $tenantRegistry); // implements Sandboxable
+ *
+ * References: ADR-002; SPEC-001 §5; Spec V4.3.3 §5. ARFA 1.3 P1: request
+ * state as an explicit value.
+ */
 interface Sandboxable
 {
     /**

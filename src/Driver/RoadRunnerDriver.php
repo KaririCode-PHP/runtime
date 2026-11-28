@@ -39,6 +39,30 @@ use Throwable;
 // temporal workers with other RR_MODE values.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Serves RoadRunner's http plugin with the official PSR-7 worker loop:
+ * a malformed payload gets a 400 and the loop goes on, a handler failure a
+ * generic 500, and recycling uses the stop handshake.
+ *
+ * Preconditions: RR_MODE=http, spiral/roadrunner-http and nyholm/psr7;
+ * serve() outside RoadRunner fails with RT_9401. A worker may be injected
+ * for tests.
+ *
+ * Thread-safety: one instance per worker process, serving one request at a
+ * time.
+ *
+ * Side effects: reads requests from and writes responses to the RoadRunner
+ * relay; calls gc_collect_cycles() after each response.
+ *
+ * Example:
+ *
+ *     Runtime::boot(new WorkerConfig(DriverType::RoadRunner, memoryLimitMb: 256))->run($kernel);
+ *
+ * References: ADR-003, ADR-005; SPEC-001 §4. ARFA 1.3 P4: transport
+ * adapter.
+ *
+ * @see https://github.com/roadrunner-php/http
+ */
 final class RoadRunnerDriver implements RuntimeDriver
 {
     private WorkerConfig $config;

@@ -14,6 +14,26 @@ use DateTimeImmutable;
 // (e.g. the tenancy registry); its shape is kept stable.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * One service's state, captured before a request and handed back to the
+ * same service's restore() after it.
+ *
+ * Preconditions: the state holds what the service needs to restore itself;
+ * its shape is the service's own.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     public function snapshot(): SandboxSnapshot
+ *     {
+ *         return SandboxSnapshot::capture('tenant', ['current' => $this->current]);
+ *     }
+ *
+ * References: ADR-002; SPEC-001 §3. ARFA 1.3 P1: immutable value.
+ */
 final readonly class SandboxSnapshot
 {
     /**

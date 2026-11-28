@@ -19,6 +19,27 @@ use KaririCode\Runtime\Exception\ConfigurationException;
 // bare address; isIpv6 tells the server to open an IPv6 socket.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * A validated bind address for the servers the runtime starts itself:
+ * host:port, a host alone (port 8000), a bracketed IPv6 address with a
+ * port, or a bare IPv6 address.
+ *
+ * Preconditions: the host is not empty and the port is an integer from 1
+ * to 65535; anything else fails with RT_9411.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $address = ListenAddress::fromString('[::1]:8080'); // host '::1', port 8080, isIpv6
+ *
+ * References: SPEC-001 §10; RFC 3986 §3.2.2 (bracketed IPv6 literals).
+ * ARFA 1.3 P1: immutable value.
+ *
+ * @see https://www.rfc-editor.org/rfc/rfc3986#section-3.2.2
+ */
 final readonly class ListenAddress
 {
     private const int DEFAULT_PORT = 8000;
@@ -49,20 +70,20 @@ final readonly class ListenAddress
                 throw ConfigurationException::invalidListenAddress('unexpected text after the IPv6 literal', $listen);
             }
 
-            return self::build($listen, substr($listen, 1, $closingBracket - 1), substr($rest, 1), true);
+            return self::build(listen: $listen, host: substr(string: $listen, offset: 1, length: $closingBracket - 1), port: substr($rest, 1), isIpv6: true);
         }
 
         if (substr_count($listen, ':') > 1) {
-            return self::build($listen, $listen, '', true);
+            return self::build(listen: $listen, host: $listen, port: '', isIpv6: true);
         }
 
         $lastColon = strrpos($listen, ':');
 
         if ($lastColon === false) {
-            return self::build($listen, $listen, '', false);
+            return self::build(listen: $listen, host: $listen, port: '', isIpv6: false);
         }
 
-        return self::build($listen, substr($listen, 0, $lastColon), substr($listen, $lastColon + 1), false);
+        return self::build(listen: $listen, host: substr(string: $listen, offset: 0, length: $lastColon), port: substr($listen, $lastColon + 1), isIpv6: false);
     }
 
     private static function build(string $listen, string $host, string $port, bool $isIpv6): self
@@ -72,15 +93,15 @@ final readonly class ListenAddress
         }
 
         if ($port === '') {
-            return new self($host, self::DEFAULT_PORT, $isIpv6);
+            return new self(host: $host, port: self::DEFAULT_PORT, isIpv6: $isIpv6);
         }
 
-        $number = filter_var($port, FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => 65535]]);
+        $number = filter_var(value: $port, filter: FILTER_VALIDATE_INT, options: ['options' => ['min_range' => 1, 'max_range' => 65535]]);
 
         if ($number === false) {
             throw ConfigurationException::invalidListenAddress('the port must be an integer from 1 to 65535', $listen);
         }
 
-        return new self($host, $number, $isIpv6);
+        return new self(host: $host, port: $number, isIpv6: $isIpv6);
     }
 }

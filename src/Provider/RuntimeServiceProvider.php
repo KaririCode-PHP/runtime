@@ -27,13 +27,34 @@ use Psr\Container\ContainerInterface;
 // each request.
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * Registers WorkerConfig, RequestSandbox and Runtime as singletons in a
+ * BindableContainer of kariricode/contract, with the Runtime built from the
+ * container's own sandbox.
+ *
+ * Preconditions: the container passes itself, a PSR-11 container, to the
+ * factories, as kariricode/dependency-injection does; other containers use
+ * RuntimeFactory.
+ *
+ * Thread-safety: stateless; bind while the application boots.
+ *
+ * Side effects: register() writes three bindings; boot() does nothing.
+ *
+ * Example:
+ *
+ *     (new RuntimeServiceProvider())->register($container);
+ *     $container->get(Runtime::class)->run($kernel);
+ *
+ * References: ADR-004; kariricode/contract DI\ServiceProvider; Spec V4.3.3
+ * §5. ARFA 1.3 P4: integration through ports.
+ */
 final class RuntimeServiceProvider implements ServiceProvider
 {
     #[\Override]
     public function register(BindableContainer $container): void
     {
         foreach ($this->bindings() as $id => $factory) {
-            $container->bind($id, $factory, singleton: true);
+            $container->bind(abstract: $id, concrete: $factory, singleton: true);
         }
     }
 

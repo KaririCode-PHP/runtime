@@ -16,6 +16,25 @@ use KaririCode\Runtime\Enum\DriverType;
 // (for Swoole: when the forked worker started, not the master).
 // ─────────────────────────────────────────────────────────────────────
 
+/**
+ * A point-in-time snapshot of one worker's metrics: requests handled and
+ * failed, uptime, peak memory and the mean request time over every served
+ * request.
+ *
+ * Preconditions: built by RequestCycle::metrics() from the worker's own
+ * counters.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $metrics = $runtime->metrics();
+ *     $logger->info('worker', ['served' => $metrics->totalRequests(), 'failure_rate' => $metrics->failureRate()]);
+ *
+ * References: SPEC-001 §8. ARFA 1.3 P5: measurable worker.
+ */
 final readonly class RuntimeResult
 {
     public function __construct(
