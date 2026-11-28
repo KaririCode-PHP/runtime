@@ -61,7 +61,7 @@ and 127 development components marked `excluded` (126 in CI).
 | Toolchain | KaririCode Devkit 1.2.2 with the root configs (ADR-007): PHPUnit 11.5.56, PHPStan 2.3.7 with phpstan-strict-rules 2.1.2 and phpstan-phpunit 2.1.4, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.35.5, tomasvotruba/cognitive-complexity 1.2.0 |
 | Lock | `composer.lock` resolved from Packagist with a clean Composer home; no path repository |
 | `extra.kariricode` (gate G4, errata E-044) | `arfa` 1.3 level 1, `asvs` 5.0 level 2, `spec` 4.3.3, `error-code-range` RT 9400–9499 |
-| Error codes | `RtCode`, 8 codes in 9400–9430, prefix RT; CODE-BLOCKS.md of kariricode/exception lists the block as proposed (§8) |
+| Error codes | `RtCode`, 8 codes in 9400–9430, prefix RT; CODE-BLOCKS.md on kariricode/exception's main lists the block as claimed; the installed 2.0.2 lists it as proposed (§8) |
 
 ## 3. Conformance Rules (§29.2)
 
@@ -172,6 +172,6 @@ and cover `SwooleDriver::serve()`.
 | # | Item | Closes when |
 |---|---|---|
 | 1 | G3: independent review for P0 findings | a second reviewer signs off |
-| 2 | The registry lists RT 9400–9499 as proposed | CODE-BLOCKS.md of kariricode/exception records the claim |
+| 2 | CODE-BLOCKS.md on kariricode/exception's main records RT 9400–9499 as claimed (03485ab); the installed 2.0.2 still lists it as proposed | a kariricode/exception release ships the claim |
 | 3 | `SwooleDriver::serve()` is not executed by any suite | a CI job with ext-swoole runs a Swoole integration test |
 | 4 | 15 escaped mutants (§7) | each is killed by a test or stays documented as equivalent |
