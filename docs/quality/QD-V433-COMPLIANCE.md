@@ -124,6 +124,7 @@ controls.
 | Provider typing | `RuntimeServiceProvider` implements the DI ports of kariricode/contract | the framework and the runtime meet at the contract, neither depends on the other (ADR-004) |
 | Psalm suppressions | Swoole's `Response::header()` and the virtual `RequestCycle::$requestsServed`, one symbol each | Psalm's call map keeps Swoole 4 signatures and Psalm 6 does not model virtual hooks (ADR-007) |
 | Accepted complexity breach | `HttpMessageFactory::fromSwoole()` (seven parameters) | the inputs of nyholm's `ServerRequestCreator::fromArrays()`, which it forwards (ADR-007) |
+| Lower bounds of the driver stacks (`require-dev`) | nyholm/psr7 1.8.2, psr/http-factory 1.1.0, spiral/roadrunner-worker 3.6.1 | earlier releases declare implicitly nullable parameters, which PHP 8.4 deprecates, and the suites fail on deprecations (ADR-007) |
 | Named arguments on vendor APIs | positional for Swoole's server, `PSR7Worker` and `ServerRequestCreator` | OpenSwoole names parameters differently from Swoole; vendor names are not this package's contract (E-043) |
 | Header emission tests | namespaced `header()`, `headers_sent()` and `http_response_code()` in `tests/Fixture/sapi_functions.php` | the CLI SAPI keeps no header list; the integration suite checks the real SAPI |
 | Mutation target | MSI ≥ 80 and covered MSI ≥ 80 | the Spec's floor; first measurement of the package (§7) |
