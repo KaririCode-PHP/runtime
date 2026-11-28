@@ -96,6 +96,7 @@ final class WorkerConfigTest extends TestCase
         self::assertSame(819, WorkerConfig::defaultMemoryLimitMb('1G'));
         self::assertSame(0, WorkerConfig::defaultMemoryLimitMb('-1'));
         self::assertSame(0, WorkerConfig::defaultMemoryLimitMb('-2G'), 'any limit below zero disables the threshold');
+        self::assertSame(0, WorkerConfig::defaultMemoryLimitMb(''), 'memory_limit unreadable');
     }
 
     public function testRecycleReasonIsNullWithinLimits(): void

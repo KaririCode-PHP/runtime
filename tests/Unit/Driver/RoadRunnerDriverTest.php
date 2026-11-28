@@ -7,6 +7,7 @@ namespace KaririCode\Runtime\Tests\Unit\Driver;
 use KaririCode\Runtime\Driver\RoadRunnerDriver;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Enum\WorkerEvent;
+use KaririCode\Runtime\Exception\ConfigurationException;
 use KaririCode\Runtime\Http\HttpMessageFactory;
 use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
 use KaririCode\Runtime\Sandbox\RequestSandbox;
@@ -141,6 +142,16 @@ final class RoadRunnerDriverTest extends TestCase
         }));
 
         self::assertGreaterThanOrEqual(3, gc_status()['runs'] - $runs);
+    }
+
+    public function testServingOutsideRoadRunnerFailsInsteadOfConnecting(): void
+    {
+        $driver = new RoadRunnerDriver(new RequestSandbox(), new WorkerLifecycle(), new HttpMessageFactory());
+
+        $this->expectException(ConfigurationException::class);
+        $this->expectExceptionCode(9401);
+
+        $driver->serve(new CallbackHandler(static fn() => new Response(200)));
     }
 
     private function driver(FakePsr7Worker $fake, WorkerConfig $config): RoadRunnerDriver

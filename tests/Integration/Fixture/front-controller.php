@@ -24,7 +24,7 @@ $handler = new CallbackHandler(static fn(ServerRequestInterface $request): Respo
         return new Response(201, ['X-Kind' => 'clean'], 'body');
     })(),
     '/large' => new Response(200, ['Content-Type' => 'application/octet-stream'], str_repeat('0123456789abcdef', 65536)),
-    '/boom' => throw new LogicException('DSN=mysql://root:secret@db'),
+    '/boom' => throw new LogicException('connection to db.internal refused for user root (canary 7f3a9c)'),
     default => new Response(200, [], 'hello'),
 });
 

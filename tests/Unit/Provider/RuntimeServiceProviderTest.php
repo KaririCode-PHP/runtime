@@ -46,4 +46,16 @@ final class RuntimeServiceProviderTest extends TestCase
             array_keys(new RuntimeServiceProvider()->bindings()),
         );
     }
+
+    public function testBootAddsNothing(): void
+    {
+        $container = new InMemoryContainer();
+        $provider = new RuntimeServiceProvider();
+        $provider->register($container);
+        $bindings = $container->singletons;
+
+        $provider->boot();
+
+        self::assertSame($bindings, $container->singletons);
+    }
 }
