@@ -39,7 +39,7 @@ its own, and runs the configs a component commits when `devkit.php` sets
 | Tools | `require-dev`: PHPUnit, PHPStan, PHP-CS-Fixer | `devkit.php`: PHPUnit 11.5.56, PHPStan 2.3.7 with phpstan-strict-rules 2.1.2, phpstan-phpunit 2.1.4 and tomasvotruba/cognitive-complexity 1.2.0, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.35.5 |
 | `require-dev` | the tools, the PSR-7 stacks, the RoadRunner packages and the Swoole IDE helper | the PSR-7 stacks, the RoadRunner packages and the Swoole IDE helper, which the driver tests and the analysers need; their lower bounds are the first releases without the implicit nullable parameters PHP 8.4 deprecates (nyholm/psr7 1.8.2, psr/http-factory 1.1.0, spiral/roadrunner-worker 3.6.1), so the suites run clean with the lowest dependencies |
 | `composer.lock` | ignored | committed, resolved from Packagist with a clean Composer home; `export-ignore` |
-| Style | PSR-12 with a house ruleset | PER Coding Style 3.0 (`@PER-CS3.0`), the version php-cs-fixer implements of the 3.1 the Spec pins (E-046), on `src`, `tests` and `tools` |
+| Style | PSR-12 with a house ruleset | PER Coding Style 3.0 (`@PER-CS3.0`), the version php-cs-fixer implements of the 3.1 the Spec pins (E-046), on `src` and `tests` |
 | PHPStan | level max on `src` and `tests` | the same, plus the strict, PHPUnit and cognitive rules; tests call PHPUnit's assertions statically |
 | Psalm | none | error level 1 on `src`, no baseline, `#[\Override]` required; two suppressions, each scoped to one symbol (below) |
 | Complexity | none | `kcode complexity` over `src`; one accepted breach (below) |
