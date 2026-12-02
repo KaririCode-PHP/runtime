@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — V4.0.5
+Accepted; amended 2026-12-02 (KaririCode Devkit 1.3.1) — V4.0.5
 
 ## Date
 
@@ -29,7 +29,7 @@ its own, and runs the configs a component commits when `devkit.php` sets
 
 - KaririCode Devkit 1.2.2 (`kcode init`, `kcode test`, `kcode run`).
 - kariricode/event-dispatcher ADR-009 and kariricode/i18n ADR-I18N-007: the
-  same move, with the shared `tools/complexity.php`, `tools/sbom.php` and
+  same move, with the shared `kcode complexity`, `kcode sbom` and
   secret scan.
 
 ## Decision
@@ -42,7 +42,7 @@ its own, and runs the configs a component commits when `devkit.php` sets
 | Style | PSR-12 with a house ruleset | PER Coding Style 3.0 (`@PER-CS3.0`), the version php-cs-fixer implements of the 3.1 the Spec pins (E-046), on `src`, `tests` and `tools` |
 | PHPStan | level max on `src` and `tests` | the same, plus the strict, PHPUnit and cognitive rules; tests call PHPUnit's assertions statically |
 | Psalm | none | error level 1 on `src`, no baseline, `#[\Override]` required; two suppressions, each scoped to one symbol (below) |
-| Complexity | none | `tools/complexity.php` over `src`; one accepted breach (below) |
+| Complexity | none | `kcode complexity` over `src`; one accepted breach (below) |
 | Mutation testing | none | `composer mutation` through kcode: MSI ≥ 80 and covered MSI ≥ 80 (the Spec's floor) |
 | `composer security` | none | `composer validate --strict`, the audit of the runtime lock and of `.kcode/composer.lock`, the secret scan and its self-test |
 | CI | none | the gates on PHP 8.4 with pcov, kcode pinned by version and SHA-256; the suites on PHP 8.5 with the lowest versions the constraints allow; dependency review on pull requests |
@@ -76,6 +76,13 @@ the seven inputs of Nyholm's `ServerRequestCreator::fromArrays()`, which it
 forwards, as arrays read from `Swoole\Http\Request`, so the factory stays
 testable without ext-swoole.
 
+Amended 2026-12-02: the complexity check, the secret scan and the SBOM
+run from KaririCode Devkit 1.3.1 (`kcode complexity`, `kcode secret:scan`,
+`kcode sbom`), which ships them since 1.3.0. The copies in `tools/` are
+gone, `tools/complexity-baseline.json` lists the accepted breaches, CI
+pins kcode 1.3.1 by version and SHA-256, and the tool versions pinned in
+`devkit.php` do not change.
+
 ## Consequences
 
 ### Positive
@@ -104,6 +111,6 @@ testable without ext-swoole.
 ## References
 
 - KaririCode Specification V4.3.3 §13, §19, §24, §25, §29, §31, §32; errata E-045, E-046.
-- KaririCode Devkit 1.2.2: https://github.com/KaririCode-PHP/devkit/releases/tag/v1.2.2
+- KaririCode Devkit 1.3.1: https://github.com/KaririCode-PHP/devkit/releases/tag/v1.3.1
 - swoole/ide-helper 6: `Swoole\Http\Response::header(string $key, string|array $value, bool $format = true)`.
 - kariricode/event-dispatcher ADR-009, kariricode/i18n ADR-I18N-007.

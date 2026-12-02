@@ -10,8 +10,8 @@ includes:
 parameters:
     level: max
     phpVersion: 80400
-    # src and tests, as before; the shared tools in tools/ are not package
-    # code and are analysed where they are maintained (ADR-007).
+    # src and tests; the shared checks run from kcode and are analysed in
+    # KaririCode Devkit, where they are maintained (ADR-007).
     paths:
         - src
         - tests

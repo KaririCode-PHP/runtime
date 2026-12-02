@@ -59,7 +59,7 @@ with a test:
 | Rejected configuration values stay out of messages | `ExceptionTest::testTheRejectedValueIsTheSubjectNotPartOfTheMessage` |
 | No silent fallback driver | `RuntimeTest::testUnavailableExplicitDriverFailsInsteadOfFallingBack` |
 | Workers recycle below `memory_limit` | `WorkerConfigTest::testDefaultMemoryThresholdStaysBelowPhpMemoryLimit`, `FrankenPhpDriverTest::testMemoryThresholdRecyclesAndEmitsTheEvent` |
-| No secrets committed | `tools/secret-scan.php` and its self-test |
+| No secrets committed | `kcode secret:scan` and its self-test |
 
 ## Supply Chain
 
