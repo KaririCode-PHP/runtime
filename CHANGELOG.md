@@ -2,7 +2,7 @@
 
 All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed / Fixed. Errata IDs refer to [SPEC-001 §16](docs/spec/SPEC-001-runtime-v4.md).
 
-## [4.0.5] — 2026-11-28
+## [4.0.5] — 2026-12-06
 
 First release published from this repository: no 4.0.x was ever
 installable (E44). It was prepared in two passes — the deep review of
@@ -32,7 +32,9 @@ of 2026-11-28 to KaririCode Specification V4.3.3, summarised first.
 - `RuntimeServiceProvider` implements `DI\ServiceProvider` of
   kariricode/contract; `register()` takes a `DI\BindableContainer`
   instead of any object (E55, ADR-004).
-- Requires `kariricode/contract` ^2.11 and `kariricode/exception` ^2.0.2.
+- Requires `kariricode/contract` ^2.11 and `kariricode/exception` ^2.0.3,
+  the first release whose registry records block 9400–9499 as claimed by
+  this package; `CodeBlockRegistryTest` no longer accepts it as proposed.
 - `composer.lock` is committed; the tools left `require-dev`; `extra.arfa`
   became `extra.kariricode`; the composer scripts are the ecosystem's.
 
@@ -43,7 +45,10 @@ of 2026-11-28 to KaririCode Specification V4.3.3, summarised first.
   cognitive rules on `src` and `tests`, Psalm level 1, the complexity
   budgets of §13, the three suites, mutation testing with MSI ≥ 80),
   `composer security` and `composer sbom`; CI runs them on PHP 8.4 and the
-  suites on PHP 8.5 with the lowest dependencies (ADR-007).
+  suites on PHP 8.5 with the lowest dependencies (ADR-007). Since
+  2026-12-02 the complexity check, the secret scan and the SBOM run from
+  KaririCode Devkit 1.3.1 (`kcode complexity`, `kcode secret:scan`,
+  `kcode sbom`); the copies in `tools/` are removed (ADR-007, amended).
 - The 26 Psalm errors are fixed without behaviour change: `#[\Override]`
   on the driver methods, a typed header-to-`$_SERVER` mapping in
   `HttpMessageFactory::fromSwoole()`, `rawContent()` narrowed in a helper,

@@ -38,10 +38,11 @@ final class CodeBlockRegistryTest extends TestCase
             static fn(string $line): bool => str_contains($line, '| kariricode/runtime |'),
         ));
 
-        // The registry lists the block as proposed until kariricode/exception
-        // records the claim (QD-V433 open items).
+        // kariricode/exception records the claim from 2.0.3 on, the lowest
+        // version composer.json allows; the block becomes released with this
+        // package's first tag.
         self::assertCount(1, $rows, 'one block for kariricode/runtime');
-        self::assertMatchesRegularExpression('/\A\| 9400–9499 \| RT \| kariricode\/runtime \| (released|claimed|proposed) \|/u', $rows[0]);
+        self::assertMatchesRegularExpression('/\A\| 9400–9499 \| RT \| kariricode\/runtime \| (released|claimed) \|/u', $rows[0]);
     }
 
     #[Test]

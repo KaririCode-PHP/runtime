@@ -2,7 +2,7 @@
 
 - **Status: PASS** (automated gates)
 - **Date:** 2026-11-28
-- **Component:** kariricode/runtime 4.0.5; kariricode/contract ^2.11 (2.12.1 locked); kariricode/exception ^2.0.2 (2.0.2 locked); psr/container ^2.0; psr/http-message ^2.0; psr/http-server-handler ^1.0; psr/log ^3.0
+- **Component:** kariricode/runtime 4.0.5; kariricode/contract ^2.11 (2.12.1 locked); kariricode/exception ^2.0.3 (2.0.3 locked); psr/container ^2.0; psr/http-message ^2.0; psr/http-server-handler ^1.0; psr/log ^3.0
 - **Standards:** KaririCode Spec V4.3.3 §29 (gates) and §32 (supply chain); ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2; PSR-7, PSR-15
 - **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
@@ -48,14 +48,14 @@ exits (2). The integration suite covers the emission path end to end
 through PHP's built-in server, in a process of its own.
 
 The suites also pass against the lowest versions the constraints allow, in
-CI on PHP 8.5.13: kariricode/contract 2.11.0, kariricode/exception 2.0.2,
+CI on PHP 8.5.13: kariricode/contract 2.11.0, kariricode/exception 2.0.3,
 psr/container 2.0.0, psr/http-message 2.0, psr/http-server-handler 1.0.2
 and psr/log 3.0.0, with the driver stacks at nyholm/psr7 1.8.2,
 nyholm/psr7-server 1.1.0, spiral/roadrunner-http 3.5.2 and
 spiral/roadrunner-worker 3.6.2.
 
 `composer sbom` wrote a CycloneDX 1.5 document with 6 runtime components
-(kariricode/contract 2.12.1, kariricode/exception 2.0.2, psr/container
+(kariricode/contract 2.12.1, kariricode/exception 2.0.3, psr/container
 2.0.2, psr/http-message 2.0, psr/http-server-handler 1.0.2, psr/log 3.0.2)
 and 127 development components marked `excluded` (126 in CI).
 
@@ -67,7 +67,7 @@ and 127 development components marked `excluded` (126 in CI).
 | Toolchain | KaririCode Devkit 1.2.2 with the root configs (ADR-007): PHPUnit 11.5.56, PHPStan 2.3.7 with phpstan-strict-rules 2.1.2 and phpstan-phpunit 2.1.4, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.35.5, tomasvotruba/cognitive-complexity 1.2.0 |
 | Lock | `composer.lock` resolved from Packagist with a clean Composer home; no path repository |
 | `extra.kariricode` (gate G4, errata E-044) | `arfa` 1.3 level 1, `asvs` 5.0 level 2, `spec` 4.3.3, `error-code-range` RT 9400–9499 |
-| Error codes | `RtCode`, 8 codes in 9400–9430, prefix RT; CODE-BLOCKS.md on kariricode/exception's main lists the block as claimed; the installed 2.0.2 lists it as proposed (§8) |
+| Error codes | `RtCode`, 8 codes in 9400–9430, prefix RT; CODE-BLOCKS.md of the installed kariricode/exception 2.0.3, the lowest version allowed, lists the block as claimed (§8) |
 
 ## 3. Conformance Rules (§29.2)
 
@@ -178,6 +178,6 @@ and cover `SwooleDriver::serve()`.
 | # | Item | Closes when |
 |---|---|---|
 | 1 | G3: independent review for P0 findings | a second reviewer signs off |
-| 2 | CODE-BLOCKS.md on kariricode/exception's main records RT 9400–9499 as claimed (03485ab); the installed 2.0.2 still lists it as proposed | a kariricode/exception release ships the claim |
+| 2 | Closed 2026-12-06: kariricode/exception 2.0.3 records RT 9400–9499 as claimed; `composer.json` requires ^2.0.3 and `CodeBlockRegistryTest` no longer accepts proposed | closed |
 | 3 | `SwooleDriver::serve()` is not executed by any suite | a CI job with ext-swoole runs a Swoole integration test |
 | 4 | 15 escaped mutants (§7) | each is killed by a test or stays documented as equivalent |
