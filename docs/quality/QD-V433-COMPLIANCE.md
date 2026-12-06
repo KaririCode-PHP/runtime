@@ -102,8 +102,8 @@ and 127 development components marked `excluded` (126 in CI).
 | Documentation and sources cite Spec V4.3.3 | §17 C5 |
 
 `CodeBlockRegistryTest` checks that `RtCode` is a valid code table, that
-CODE-BLOCKS.md of kariricode/exception gives this package its block and
-prefix, and the documented sub-ranges.
+the installed CODE-BLOCKS.md lists 9400–9499 under RT for this package,
+as claimed or released, and the documented sub-ranges.
 
 ## 4. Error Model (§8)
 
