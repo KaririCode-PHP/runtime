@@ -44,22 +44,27 @@ environment (KARIRICODE_*) ──► Environment ──► WorkerConfig ──�
 | Spoofed client addresses | `REMOTE_ADDR` comes from the server (the SAPI, or Swoole's `remote_addr`); `X-Forwarded-For` stays an ordinary header | Applications behind a proxy must resolve the client address with a trusted-proxy middleware of their own | V4 API and Web Service |
 | HTTP parsing | None by design: the server parses HTTP, and the runtime builds PSR-7 messages from what it receives | The server's parser is the attack surface; keep it updated | V4 API and Web Service |
 
-## ASVS 5.0
+## ASVS 5.0 requirement map
 
-Level 2 is the target. The controls above map to these requirements, each
-with a test:
+The target is level 2 (`extra.kariricode.asvs`). ASVS verifies applications, so each
+row names what the package does toward a requirement and what stays with the
+application; the threat model above gives the reasoning. Requirement texts:
+[OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0).
 
-| Control | Test |
-|---|---|
-| Request state is restored after every request, failures included | `RequestSandboxTest::testRestoresEveryServiceBeforeReportingFailures`, `RequestCycleTest::testAFailingErrorResponseStillRestoresAndEndsTheRequest` |
-| Handler failures answer a fixed 500 without details | `CliServerTest::testFailureAnswersGeneric500WithoutDetails`, `RoadRunnerDriverTest::testHandlerFailureAnswersGeneric500WithoutLeakingTheException`, `HttpMessageFactoryTest::testGenericErrorResponsesDoNotCarryDetails` |
-| Malformed RoadRunner payloads answer 400 and serving continues | `RoadRunnerDriverTest::testMalformedPayloadGets400AndServingContinues` |
-| Stray output never corrupts the status or the headers | `HttpMessageFactoryTest::testStrayOutputAfterFromGlobalsIsDiscardedByEmit`, `CliServerTest::testStrayOutputDoesNotCorruptStatusOrHeaders` |
-| The status travels with every header; every cookie is sent | `HttpMessageFactoryTest::testEmitPassesTheStatusToEveryHeaderAndKeepsEveryCookie`, `CliServerTest::testAcceptedWithLocationKeepsItsStatus`, `CliServerTest::testEveryCookieIsEmitted` |
-| Rejected configuration values stay out of messages | `ExceptionTest::testTheRejectedValueIsTheSubjectNotPartOfTheMessage` |
-| No silent fallback driver | `RuntimeTest::testUnavailableExplicitDriverFailsInsteadOfFallingBack` |
-| Workers recycle below `memory_limit` | `WorkerConfigTest::testDefaultMemoryThresholdStaysBelowPhpMemoryLimit`, `FrankenPhpDriverTest::testMemoryThresholdRecyclesAndEmitsTheEvent` |
-| No secrets committed | `kcode secret:scan` and its self-test |
+| Requirement | Level | What the package does | Left to the application | Evidence |
+|---|---|---|---|---|
+| V14.2.2 sensitive data in server components | 2 | `RequestSandbox` snapshots every registered `Sandboxable` before a request and restores all of them after it, failures included, so request state (identity, tenant, locale) does not reach the next request; Swoole runs without coroutines | register every service that holds request state; keep it out of statics and globals | `RequestSandboxTest::testRestoresEveryServiceBeforeReportingFailures`, `testRestoresStateMutatedDuringTheRequest`, `RequestCycleTest::testAFailingErrorResponseStillRestoresAndEndsTheRequest` |
+| V15.1.2 SBOM | 2 | `composer.lock` committed; `composer sbom` writes CycloneDX 1.5; `composer security` audits both locks (see Supply Chain) | keep the application's own inventory | CI, `composer sbom` |
+| V15.2.2 resource-demanding functionality | 2 | workers recycle by request count and by memory, by default at 80 % of `memory_limit`, with garbage collection after each response | set request timeouts and process limits in the server | `WorkerConfigTest::testDefaultMemoryThresholdStaysBelowPhpMemoryLimit`, `FrankenPhpDriverTest::testMemoryThresholdRecyclesAndEmitsTheEvent` |
+| V15.3.4 client address | 2 | `REMOTE_ADDR` comes from the server (the SAPI or Swoole's `remote_addr`); `X-Forwarded-For` stays an ordinary header | behind a proxy, resolve the client address with a trusted-proxy middleware | `HttpMessageFactory` (server parameters) |
+| V16.3.4 unexpected errors logged | 2 | a handler failure and a rejected request are logged with the exception under PSR-3's `exception` key | point the logger at a sink untrusted parties cannot read | `testRequestFailedLogsTheExceptionUnderThePsr3Key`, `testRejectedRequestLogsTheExceptionUnderThePsr3Key` |
+| V16.5.1 generic error messages | 2 | a handler failure gets a fixed JSON 500 and a malformed RoadRunner payload a 400, without details; rejected configuration values stay in `$subject` | — | `CliServerTest::testFailureAnswersGeneric500WithoutDetails`, `RoadRunnerDriverTest::testHandlerFailureAnswersGeneric500WithoutLeakingTheException`, `testMalformedPayloadGets400AndServingContinues`, `HttpMessageFactoryTest::testGenericErrorResponsesDoNotCarryDetails`, `ExceptionTest::testTheRejectedValueIsTheSubjectNotPartOfTheMessage` |
+| V16.5.3 fail securely | 2 | no fallback driver; strict environment parsing; a restore failure is reported with its first cause (RT_9430) and the request still ends; stray output never changes the status or the headers, and every cookie is sent | bind Swoole to an internal address or put it behind a proxy | `RuntimeTest::testUnavailableExplicitDriverFailsInsteadOfFallingBack`, `testARestoreFailureKeepsTheServicesAndTheFirstCause`, `testRequestEndIsEmittedEvenWhenRestoreFails`, `CliServerTest::testStrayOutputDoesNotCorruptStatusOrHeaders`, `HttpMessageFactoryTest::testEmitPassesTheStatusToEveryHeaderAndKeepsEveryCookie` |
+
+Headers come from PSR-7 messages, whose implementation (nyholm/psr7) rejects CR
+and LF, and PHP's `header()` refuses a value with a new line; the runtime adds no
+header encoding of its own. No secrets are committed: `kcode secret:scan` and its
+self-test run in CI.
 
 ## Supply Chain
 
