@@ -1,15 +1,38 @@
-# KaririCode\Runtime
+# KaririCode Runtime
 
-**Keep a PSR-15 application booted between requests on FrankenPHP, RoadRunner or Swoole — or run it unchanged on PHP-FPM.**
-
-[![PHP](https://img.shields.io/badge/php-%5E8.4-blue)](https://www.php.net/)
+[![CI](https://github.com/KaririCode-PHP/runtime/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/runtime/actions/workflows/ci.yml)
+[![Packagist](https://img.shields.io/packagist/v/kariricode/runtime)](https://packagist.org/packages/kariricode/runtime)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
-[![ARFA](https://img.shields.io/badge/ARFA-1.3_Level_1-orange)](docs/spec/SPEC-001-runtime-v4.md)
-[![PHPStan](https://img.shields.io/badge/PHPStan-level_max-brightgreen)](phpstan.neon)
-[![Psalm](https://img.shields.io/badge/Psalm-level_1-brightgreen)](psalm.xml)
-[![Spec](https://img.shields.io/badge/KaririCode_Spec-V4.3.3-blue)](docs/quality/QD-V433-COMPLIANCE.md)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
+[![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
 
-## 1. Why KaririCode\Runtime
+Keeps a PSR-15 application booted between requests on FrankenPHP, RoadRunner or Swoole, or runs it on PHP-FPM.
+
+## Contents
+
+- [Overview](#overview)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Drivers and detection](#drivers-and-detection)
+- [RequestSandbox — per-request state isolation](#requestsandbox--per-request-state-isolation)
+- [Lifecycle hooks and observability](#lifecycle-hooks-and-observability)
+- [Worker recycling](#worker-recycling)
+- [Framework integration and custom drivers](#framework-integration-and-custom-drivers)
+- [Environment variables](#environment-variables)
+- [Architecture](#architecture)
+- [Ecosystem](#ecosystem)
+- [Errors](#errors)
+- [Conformance](#conformance)
+- [Development](#development)
+- [Documentation](#documentation)
+- [Security](#security)
+- [Contributing](#contributing)
+- [Changelog](#changelog)
+- [License](#license)
+
+## Overview
 
 Under PHP-FPM every request pays the full bootstrap: autoloading, container build, configuration, routes. Worker runtimes pay it once per worker and then serve many requests from the same process. What you gain is the bootstrap cost removed from each request, so it depends on how heavy your bootstrap is — measure it with your own application.
 
@@ -18,7 +41,18 @@ A persistent process brings two obligations this package handles for you:
 - **State isolation** — `RequestSandbox` restores request-scoped state after every request.
 - **Worker hygiene** — recycling by request count or memory, generic error responses, and PSR-3 logging of every failure.
 
-## 2. Installation
+## Requirements
+
+- PHP ^8.4
+- [kariricode/contract](https://github.com/KaririCode-PHP/contract) ^2.11
+- [kariricode/exception](https://github.com/KaririCode-PHP/exception) ^2.0.3
+- [psr/container](https://packagist.org/packages/psr/container) ^2.0
+- [psr/http-message](https://packagist.org/packages/psr/http-message) ^2.0
+- [psr/http-server-handler](https://packagist.org/packages/psr/http-server-handler)
+  ^1.0
+- [psr/log](https://packagist.org/packages/psr/log) ^3.0
+
+## Installation
 
 ```bash
 # FrankenPHP, Swoole or PHP-FPM
@@ -33,7 +67,7 @@ pecl install swoole
 
 The package itself depends only on PSR interfaces, kariricode/contract and kariricode/exception; the driver stacks above are what the driver you run needs.
 
-## 3. Quick Start
+## Usage
 
 ```php
 <?php
@@ -53,7 +87,7 @@ $runtime->run($app);                                     // never returns
 
 The same file serves every runtime. Server configuration examples (worker-mode Caddyfile, `.rr.yaml`) are in [SPEC-001 §10](docs/spec/SPEC-001-runtime-v4.md).
 
-## 4. Drivers and Detection
+## Drivers and detection
 
 | Driver | Selected when | Recycling |
 |---|---|---|
@@ -64,7 +98,7 @@ The same file serves every runtime. Server configuration examples (worker-mode C
 
 There is no silent fallback: a detected or explicit driver whose requirements are missing fails at boot with **RT_9401** and a message naming what is missing. A RoadRunner worker started for another plugin (`RR_MODE=jobs`, `grpc`…) is rejected the same way. Swoole is never auto-detected because the extension is often loaded in FPM images.
 
-## 5. RequestSandbox — Per-Request State Isolation
+## RequestSandbox — per-request state isolation
 
 ```php
 use KaririCode\Runtime\Contract\Sandboxable;
@@ -94,7 +128,7 @@ final class TenantContext implements Sandboxable
 
 Snapshot only request state (tenant, identity, locale), not caches or connection pools meant to persist. If any `restore()` fails, every other service is still restored and the worker ends with RT_9430. Requests in one process run strictly one at a time; under Swoole this is why coroutines are disabled ([ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md)).
 
-## 6. Lifecycle Hooks and Observability
+## Lifecycle hooks and observability
 
 ```php
 use KaririCode\Runtime\Contract\WorkerLifecycleHook;
@@ -111,11 +145,11 @@ $runtime->addLifecycleHook(new class implements WorkerLifecycleHook {
 
 A handler exception is logged at `error` with the Throwable under the PSR-3 `exception` key and answered with `{"error":"Internal Server Error"}` — the client never sees details. `$runtime->metrics()` returns handled/failed counts, failure rate, uptime, peak memory and mean request duration for the worker.
 
-## 7. Worker Recycling
+## Worker recycling
 
 After each response, the worker stops serving when it has served `KARIRICODE_MAX_REQUESTS` requests (failed ones included) or when real memory exceeds `KARIRICODE_MEMORY_LIMIT_MB` — by default 80% of PHP's `memory_limit`, so the recycle happens before PHP's own fatal error. Garbage collection also runs after each response, off the client's critical path. See [ADR-003](docs/adr/ADR-003-memory-based-recycling.md) and [ADR-005](docs/adr/ADR-005-worker-loop-ownership.md).
 
-## 8. Framework Integration and Custom Drivers
+## Framework integration and custom drivers
 
 ```php
 use KaririCode\Runtime\Provider\RuntimeFactory;
@@ -137,7 +171,7 @@ $runtime = Runtime::boot(
 );
 ```
 
-## 9. Environment Variables
+## Environment variables
 
 | Variable | Default | Applies to |
 |---|---|---|
@@ -150,34 +184,7 @@ $runtime = Runtime::boot(
 
 Malformed values fail at boot (RT_9402) instead of silently becoming defaults. Worker counts and request timeouts for FrankenPHP, RoadRunner and PHP-FPM belong to the server configuration.
 
-## 10. Error Codes
-
-Every exception implements `KaririCode\Runtime\Exception\RuntimeException`, carries an `RtCode` case in `$errorCode` (block 9400–9499 of the ecosystem registry) and extends the kariricode/exception base of one family ([ADR-008](docs/adr/ADR-008-exceptions-on-the-family-bases.md)). Messages start with `[RT_<code>]`; a rejected value stays in `$subject`, out of the message.
-
-| Code | Exception | Meaning |
-|---|---|---|
-| RT_9400 | `ConfigurationException` | `KARIRICODE_RUNTIME_DRIVER` names no driver |
-| RT_9401 | `ConfigurationException` | driver requirements not met (SAPI marker, extension or package) |
-| RT_9402 | `ConfigurationException` | malformed runtime environment variable |
-| RT_9403 | `ConfigurationException` | nyholm/psr7 or nyholm/psr7-server missing |
-| RT_9410 | `ConfigurationException` | worker setting out of range |
-| RT_9411 | `ConfigurationException` | malformed listen address |
-| RT_9420 | `ContainerEntryException` | a container entry `RuntimeFactory` reads has the wrong type |
-| RT_9430 | `SandboxException` | request state could not be restored; the worker ends |
-
-## 11. Ecosystem Position
-
-```
-application (PSR-15 handler)
-        │
-kariricode/runtime ── PSR-7 / PSR-15 boundary (nyholm), PSR-3 logging, PSR-11 factory
-        │
-FrankenPHP · RoadRunner · Swoole · PHP-FPM
-```
-
-Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)). The runtime depends only on PSR packages, kariricode/contract and kariricode/exception.
-
-## 12. Architecture and Quality Gates
+## Architecture
 
 ```
 src/
@@ -194,6 +201,48 @@ src/
 └── ValueObject/           WorkerConfig, ListenAddress, RuntimeResult
 ```
 
+## Ecosystem
+
+```
+application (PSR-15 handler)
+        │
+kariricode/runtime ── PSR-7 / PSR-15 boundary (nyholm), PSR-3 logging, PSR-11 factory
+        │
+FrankenPHP · RoadRunner · Swoole · PHP-FPM
+```
+
+Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)). The runtime depends only on PSR packages, kariricode/contract and kariricode/exception.
+
+## Errors
+
+Every exception implements `KaririCode\Runtime\Exception\RuntimeException`, carries an `RtCode` case in `$errorCode` (block 9400–9499 of the ecosystem registry) and extends the kariricode/exception base of one family ([ADR-008](docs/adr/ADR-008-exceptions-on-the-family-bases.md)). Messages start with `[RT_<code>]`; a rejected value stays in `$subject`, out of the message.
+
+| Code | Exception | Meaning |
+|---|---|---|
+| RT_9400 | `ConfigurationException` | `KARIRICODE_RUNTIME_DRIVER` names no driver |
+| RT_9401 | `ConfigurationException` | driver requirements not met (SAPI marker, extension or package) |
+| RT_9402 | `ConfigurationException` | malformed runtime environment variable |
+| RT_9403 | `ConfigurationException` | nyholm/psr7 or nyholm/psr7-server missing |
+| RT_9410 | `ConfigurationException` | worker setting out of range |
+| RT_9411 | `ConfigurationException` | malformed listen address |
+| RT_9420 | `ContainerEntryException` | a container entry `RuntimeFactory` reads has the wrong type |
+| RT_9430 | `SandboxException` | request state could not be restored; the worker ends |
+
+## Conformance
+
+| Standard | Declared in `composer.json` |
+|---|---|
+| KaririCode Specification | V4.3.3 |
+| ARFA | 1.3, level 1 |
+| OWASP ASVS | 5.0, level 2 |
+| Error codes | RT 9400–9499 |
+
+The ASVS 5.0 requirements, one by one, with the tests behind them:
+[SECURITY.md](SECURITY.md#asvs-50-requirement-map). The quality gates and their
+latest results: [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
+
+## Development
+
 The eight gates of KaririCode Specification V4.3.3 §29.1 run through KaririCode Devkit with the configs committed here ([ADR-007](docs/adr/ADR-007-toolchain-through-kcode.md)):
 
 ```bash
@@ -207,6 +256,28 @@ composer sbom                    # CycloneDX 1.5
 
 The measured results, open items and judgment calls are in [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md); the threat model in [SECURITY.md](SECURITY.md); how to contribute in [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions: [ADR-001](docs/adr/ADR-001-driver-abstraction.md) to [ADR-008](docs/adr/ADR-008-exceptions-on-the-family-bases.md). Full specification and errata: [SPEC-001](docs/spec/SPEC-001-runtime-v4.md). Changes: [CHANGELOG](CHANGELOG.md).
 
-## 13. License
+## Documentation
 
-MIT © 2025-2026 Walmir Silva. See [LICENSE](LICENSE).
+- [SPEC-001 — KaririCode\Runtime](docs/spec/SPEC-001-runtime-v4.md)
+- [Architecture decision records](docs/adr) (8)
+- [QD-V433-COMPLIANCE: kariricode/runtime 4.0.5](docs/quality/QD-V433-COMPLIANCE.md)
+
+## Security
+
+Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes;
+please do not open a public issue.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the setup and the code rules.
+Questions and bug reports go to
+[GitHub issues](https://github.com/KaririCode-PHP/runtime/issues); pull requests
+must pass `composer check`.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE) © Walmir Silva
