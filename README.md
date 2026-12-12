@@ -23,6 +23,7 @@ Keeps a PSR-15 application booted between requests on FrankenPHP, RoadRunner or 
 - [Environment variables](#environment-variables)
 - [Architecture](#architecture)
 - [Ecosystem](#ecosystem)
+- [Limits](#limits)
 - [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
@@ -217,6 +218,12 @@ FrankenPHP · RoadRunner · Swoole · PHP-FPM
 ```
 
 Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)). The runtime depends only on PSR packages, kariricode/contract and kariricode/exception.
+
+## Limits
+
+- One request at a time per worker process: coroutine concurrency inside a process is not supported, and Swoole runs with coroutines off; concurrency comes from worker processes ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md)).
+- Swoole is never detected: it runs only with `KARIRICODE_RUNTIME_DRIVER=swoole` ([ADR-001](docs/adr/ADR-001-driver-abstraction.md)).
+- Workers recycle by memory threshold; state a service keeps outside the request sandbox survives between requests until the worker recycles ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).
 
 ## Errors
 
