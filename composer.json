@@ -98,7 +98,7 @@
                 "version": "5.0",
                 "level": 2
             },
-            "spec": "4.3.3",
+            "spec": "4.6.0",
             "error-code-range": "RT 9400–9499"
         },
         "branch-alias": {
