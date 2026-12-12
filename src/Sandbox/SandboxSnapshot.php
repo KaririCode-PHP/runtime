@@ -33,6 +33,8 @@ use DateTimeImmutable;
  *     }
  *
  * References: ADR-002; SPEC-001 §3. ARFA 1.3 P1: immutable value.
+ *
+ * @api
  */
 final readonly class SandboxSnapshot
 {

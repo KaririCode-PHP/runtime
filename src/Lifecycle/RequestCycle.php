@@ -51,6 +51,8 @@ use Throwable;
  *
  * References: ADR-002, ADR-005; SPEC-001 §5. ARFA 1.3 P5: one accounting
  * path.
+ *
+ * @api
  */
 final class RequestCycle
 {

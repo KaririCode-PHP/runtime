@@ -50,6 +50,8 @@ use KaririCode\Runtime\Exception\ConfigurationException;
  *     $reason = $config->recycleReason(1000, memory_get_usage(true)); // RecycleReason::MaxRequests
  *
  * References: ADR-003; SPEC-001 §6, §10. ARFA 1.3 P1: immutable value.
+ *
+ * @api
  */
 final readonly class WorkerConfig
 {

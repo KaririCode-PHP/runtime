@@ -62,6 +62,8 @@ use Throwable;
  * adapter.
  *
  * @see https://github.com/roadrunner-php/http
+ *
+ * @api
  */
 final class RoadRunnerDriver implements RuntimeDriver
 {

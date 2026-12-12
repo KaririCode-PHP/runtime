@@ -46,6 +46,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * References: ADR-001; SPEC-001 §4. ARFA 1.3 P4: transport adapter.
  *
  * @see https://www.php.net/manual/en/install.fpm.php
+ *
+ * @api
  */
 final class PhpFpmDriver implements RuntimeDriver
 {

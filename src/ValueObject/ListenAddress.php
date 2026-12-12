@@ -39,6 +39,8 @@ use KaririCode\Runtime\Exception\ConfigurationException;
  * ARFA 1.3 P1: immutable value.
  *
  * @see https://www.rfc-editor.org/rfc/rfc3986#section-3.2.2
+ *
+ * @api
  */
 final readonly class ListenAddress
 {

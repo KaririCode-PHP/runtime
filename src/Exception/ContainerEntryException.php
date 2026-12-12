@@ -36,6 +36,8 @@ use KaririCode\Exception\ContainerException;
  * family). ARFA 1.3 P5: coded failures.
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/README.md
+ *
+ * @api
  */
 final class ContainerEntryException extends ContainerException implements RuntimeException
 {

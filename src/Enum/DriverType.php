@@ -47,6 +47,8 @@ use KaririCode\Runtime\Exception\ConfigurationException;
  * References: ADR-001; SPEC-001 §4, §6; ARFA 1.3 E-003 (backed enum).
  *
  * @see https://frankenphp.dev/docs/worker/
+ *
+ * @api
  */
 enum DriverType: string
 {
