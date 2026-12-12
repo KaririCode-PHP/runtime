@@ -70,6 +70,7 @@ The package itself depends only on PSR interfaces, kariricode/contract and karir
 ## Usage
 
 ```php
+// illustrative — the front controller public/index.php of your application
 <?php
 // public/index.php
 declare(strict_types=1);
@@ -131,6 +132,7 @@ Snapshot only request state (tenant, identity, locale), not caches or connection
 ## Lifecycle hooks and observability
 
 ```php
+// illustrative — $psr3Logger is your application's logger
 use KaririCode\Runtime\Contract\WorkerLifecycleHook;
 use KaririCode\Runtime\Enum\WorkerEvent;
 
@@ -152,6 +154,7 @@ After each response, the worker stops serving when it has served `KARIRICODE_MAX
 ## Framework integration and custom drivers
 
 ```php
+// illustrative — needs your PSR-11 container
 use KaririCode\Runtime\Provider\RuntimeFactory;
 use KaririCode\Runtime\Provider\RuntimeServiceProvider;
 
@@ -165,6 +168,7 @@ $runtime = (new RuntimeFactory())($container);
 Custom drivers are injected; there is no global registry:
 
 ```php
+// illustrative — MyDriver is a driver of your own
 $runtime = Runtime::boot(
     driverFactory: static fn(RequestSandbox $sandbox, WorkerLifecycle $lifecycle): RuntimeDriver
         => new MyDriver($sandbox, $lifecycle),
