@@ -35,6 +35,8 @@ use KaririCode\Runtime\Enum\WorkerEvent;
  *
  * References: SPEC-001 §8; Spec V4.3.3 §5. ARFA 1.3 P5: observable
  * lifecycle.
+ *
+ * @api
  */
 interface WorkerLifecycleHook
 {

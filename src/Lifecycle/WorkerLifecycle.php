@@ -46,6 +46,8 @@ use Throwable;
  * P5: observable lifecycle.
  *
  * @see https://www.php-fig.org/psr/psr-3/
+ *
+ * @api
  */
 final class WorkerLifecycle
 {

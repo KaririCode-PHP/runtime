@@ -59,6 +59,8 @@ use Psr\Http\Message\StreamInterface;
  * ARFA 1.3 P4: one HTTP boundary.
  *
  * @see https://github.com/Nyholm/psr7-server
+ *
+ * @api
  */
 final class HttpMessageFactory
 {

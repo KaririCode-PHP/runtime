@@ -51,6 +51,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * P4: transport behind one port.
  *
  * @see https://www.php-fig.org/psr/psr-15/
+ *
+ * @api
  */
 interface RuntimeDriver
 {

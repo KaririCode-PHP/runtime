@@ -34,6 +34,8 @@ use KaririCode\Runtime\Enum\DriverType;
  *     $logger->info('worker', ['served' => $metrics->totalRequests(), 'failure_rate' => $metrics->failureRate()]);
  *
  * References: SPEC-001 §8. ARFA 1.3 P5: measurable worker.
+ *
+ * @api
  */
 final readonly class RuntimeResult
 {

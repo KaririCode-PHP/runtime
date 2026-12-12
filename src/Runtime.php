@@ -61,6 +61,8 @@ use Psr\Log\NullLogger;
  *
  * References: ADR-001, ADR-005; SPEC-001 §2. ARFA 1.3 P1: an explicit
  * composition root.
+ *
+ * @api
  */
 final class Runtime
 {

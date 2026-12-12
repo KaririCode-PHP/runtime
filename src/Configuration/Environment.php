@@ -44,6 +44,8 @@ use KaririCode\Runtime\Exception\ConfigurationException;
  * configuration as an immutable value.
  *
  * @see https://www.php.net/manual/en/ini.core.php#ini.variables-order
+ *
+ * @api
  */
 final readonly class Environment
 {

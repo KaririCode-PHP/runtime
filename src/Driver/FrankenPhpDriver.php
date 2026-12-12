@@ -60,6 +60,8 @@ use Psr\Http\Server\RequestHandlerInterface;
  * adapter.
  *
  * @see https://frankenphp.dev/docs/worker/
+ *
+ * @api
  */
 final class FrankenPhpDriver implements RuntimeDriver
 {

@@ -26,6 +26,8 @@ namespace KaririCode\Runtime\Enum;
  *
  * References: ADR-003; SPEC-001 §5. ARFA 1.3 E-003: a pure enum, since
  * the value never leaves the process.
+ *
+ * @api
  */
 enum RecycleReason
 {

@@ -34,6 +34,8 @@ use KaririCode\Runtime\Sandbox\SandboxSnapshot;
  *
  * References: ADR-002; SPEC-001 §5; Spec V4.3.3 §5. ARFA 1.3 P1: request
  * state as an explicit value.
+ *
+ * @api
  */
 interface Sandboxable
 {

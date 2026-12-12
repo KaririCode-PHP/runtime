@@ -36,6 +36,8 @@ namespace KaririCode\Runtime\Enum;
  *
  * References: SPEC-001 §8; ARFA 1.3 E-003 (backed enum: an observability
  * contract). ARFA 1.3 P5: observable lifecycle.
+ *
+ * @api
  */
 enum WorkerEvent: string
 {

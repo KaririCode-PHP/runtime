@@ -46,6 +46,8 @@ use Throwable;
  *
  * References: ADR-002, ADR-006; SPEC-001 §5. ARFA 1.3 P1: request state
  * as explicit values.
+ *
+ * @api
  */
 final class RequestSandbox
 {

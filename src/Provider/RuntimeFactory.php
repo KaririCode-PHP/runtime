@@ -41,6 +41,8 @@ use Psr\Log\NullLogger;
  * required.
  *
  * @see https://www.php-fig.org/psr/psr-11/
+ *
+ * @api
  */
 final class RuntimeFactory
 {

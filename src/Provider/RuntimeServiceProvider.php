@@ -47,6 +47,8 @@ use Psr\Container\ContainerInterface;
  *
  * References: ADR-004; kariricode/contract DI\ServiceProvider; Spec V4.3.3
  * §5. ARFA 1.3 P4: integration through ports.
+ *
+ * @api
  */
 final class RuntimeServiceProvider implements ServiceProvider
 {

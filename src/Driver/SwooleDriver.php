@@ -62,6 +62,8 @@ use Swoole\Http\Server;
  * References: ADR-006; SPEC-001 §4, §10. ARFA 1.3 P4: transport adapter.
  *
  * @see https://wiki.swoole.com/
+ *
+ * @api
  */
 final class SwooleDriver implements RuntimeDriver
 {
