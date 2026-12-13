@@ -152,10 +152,10 @@ A handler exception is logged at `error` with the Throwable under the PSR-3 `exc
 
 ## Error handler
 
-Without an error handler, a failed request is logged through PSR-3 and answered with the generic 500, and PHP's own handlers stay in place. Give the worker the process-level net of [KaririCode Specification ADR-001](https://github.com/KaririCode-PHP/specification/blob/main/adr/ADR-001-protocol-agnostic-error-model.md) (decision 6), any implementation of kariricode/contract's `ErrorHandling\ErrorHandler` such as [kariricode/error-handling](https://github.com/KaririCode-PHP/error-handling), and `run()` installs it before serving: a PHP warning becomes an `ErrorException` the request bracket answers, a fatal error is the net's to report and answer, and each failed request is reported once, through the net, under its correlation ID ([ADR-009](docs/adr/ADR-009-the-error-handler.md)).
+Without an error handler, a failed request is logged through PSR-3 and answered with the generic 500, and PHP's own handlers stay in place. Give the worker the process-level net of [KaririCode Specification ADR-001](https://github.com/KaririCode-PHP/specification/blob/main/adr/ADR-001-protocol-agnostic-error-model.md) (decision 6), any implementation of kariricode/contract's `ErrorHandling\ErrorHandler` such as [kariricode/error-handling](https://github.com/KaririCode-PHP/error-handling) 1.1 or later, and `run()` installs it before serving: a PHP warning becomes an `ErrorException` the request bracket answers, a fatal error is the net's to report and answer, and each failed request is reported once, through the net, under its correlation ID ([ADR-009](docs/adr/ADR-009-the-error-handler.md)).
 
 ```php
-// illustrative — needs kariricode/error-handling, a PSR-3 logger and your kernel
+// illustrative — needs kariricode/error-handling ^1.1, a PSR-3 logger and your kernel
 use KaririCode\ErrorHandling\ErrorHandler;
 use KaririCode\ErrorHandling\Incident;
 use KaririCode\ErrorHandling\Reporter\LoggerReporter;
@@ -267,7 +267,7 @@ kariricode/runtime ── PSR-7 / PSR-15 boundary (nyholm), PSR-3 logging, PSR-1
 FrankenPHP · RoadRunner · Swoole · PHP-FPM
 ```
 
-Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)); kariricode/error-handling, or any implementation of kariricode/contract's `ErrorHandling\ErrorHandler`, is the process-level net the runtime installs ([ADR-009](docs/adr/ADR-009-the-error-handler.md)). The runtime depends only on PSR packages, kariricode/contract and kariricode/exception.
+Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)); kariricode/error-handling 1.1 or later, or any implementation of kariricode/contract's `ErrorHandling\ErrorHandler`, is the process-level net the runtime installs ([ADR-009](docs/adr/ADR-009-the-error-handler.md)). The runtime depends only on PSR packages, kariricode/contract and kariricode/exception.
 
 ## Errors
 
