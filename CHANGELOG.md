@@ -2,6 +2,35 @@
 
 All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed / Fixed. Errata IDs refer to [SPEC-001 §16](docs/spec/SPEC-001-runtime-v4.md).
 
+## [4.1.0] — 2026-12-12
+
+### Added
+
+- `Runtime::useErrorHandler()` and the read-only `Runtime::$errorHandler`:
+  the process-level net, any implementation of kariricode/contract's
+  `ErrorHandling\ErrorHandler` (kariricode/error-handling is one). `run()`
+  installs it before the driver serves, so a PHP warning in a request
+  becomes an exception the request bracket answers, and a fatal error is
+  the net's to report and answer (ADR-009).
+- `WorkerLifecycle::useErrorHandler()`: with a handler, a failed request is
+  reported through it, once and under its correlation ID, in place of the
+  PSR-3 error record; the client still gets the generic 500.
+- `RuntimeFactory` takes the handler from the container when it is bound
+  under `KaririCode\Contract\ErrorHandling\ErrorHandler`; another type
+  there fails with RT_9420.
+- ADR-009; SPEC-001 §2, §3 and §7; the README's *Error handler* section;
+  an integration test under PHP's built-in server with a handler.
+
+### Changed
+
+- Requires kariricode/contract `^2.15` (the error-handling port).
+- SECURITY.md: 4.1.x is the supported line; the error handler in the
+  threat model, the ASVS map (V16.3.4, V16.5.4) and the hardening
+  checklist; Specification 4.6.0.
+- QD-V460-COMPLIANCE measured again, on the CI run of pull request #8.
+
+Without a handler nothing changes.
+
 ## [4.0.5] — 2026-12-06
 
 First release published from this repository: no 4.0.x was ever

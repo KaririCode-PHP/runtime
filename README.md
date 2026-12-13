@@ -18,6 +18,7 @@ Keeps a PSR-15 application booted between requests on FrankenPHP, RoadRunner or 
 - [Drivers and detection](#drivers-and-detection)
 - [RequestSandbox — per-request state isolation](#requestsandbox--per-request-state-isolation)
 - [Lifecycle hooks and observability](#lifecycle-hooks-and-observability)
+- [Error handler](#error-handler)
 - [Worker recycling](#worker-recycling)
 - [Framework integration and custom drivers](#framework-integration-and-custom-drivers)
 - [Environment variables](#environment-variables)
@@ -46,7 +47,7 @@ A persistent process brings two obligations this package handles for you:
 ## Requirements
 
 - PHP ^8.4
-- [kariricode/contract](https://github.com/KaririCode-PHP/contract) ^2.11
+- [kariricode/contract](https://github.com/KaririCode-PHP/contract) ^2.15
 - [kariricode/exception](https://github.com/KaririCode-PHP/exception) ^2.0.3
 - [psr/container](https://packagist.org/packages/psr/container) ^2.0
 - [psr/http-message](https://packagist.org/packages/psr/http-message) ^2.0
@@ -149,6 +150,48 @@ $runtime->addLifecycleHook(new class implements WorkerLifecycleHook {
 
 A handler exception is logged at `error` with the Throwable under the PSR-3 `exception` key and answered with `{"error":"Internal Server Error"}` — the client never sees details. `$runtime->metrics()` returns handled/failed counts, failure rate, uptime, peak memory and mean request duration for the worker.
 
+## Error handler
+
+Without an error handler, a failed request is logged through PSR-3 and answered with the generic 500, and PHP's own handlers stay in place. Give the worker the process-level net of [KaririCode Specification ADR-001](https://github.com/KaririCode-PHP/specification/blob/main/adr/ADR-001-protocol-agnostic-error-model.md) (decision 6), any implementation of kariricode/contract's `ErrorHandling\ErrorHandler` such as [kariricode/error-handling](https://github.com/KaririCode-PHP/error-handling), and `run()` installs it before serving: a PHP warning becomes an `ErrorException` the request bracket answers, a fatal error is the net's to report and answer, and each failed request is reported once, through the net, under its correlation ID ([ADR-009](docs/adr/ADR-009-the-error-handler.md)).
+
+```php
+// illustrative — needs kariricode/error-handling, a PSR-3 logger and your kernel
+use KaririCode\ErrorHandling\ErrorHandler;
+use KaririCode\ErrorHandling\Incident;
+use KaririCode\ErrorHandling\Reporter\LoggerReporter;
+use KaririCode\Runtime\Runtime;
+
+$errors = new ErrorHandler(
+    reporter: new LoggerReporter($logger),
+    respond: static function (Incident $incident): void {
+        if (!headers_sent()) {
+            http_response_code(500);
+            header('Content-Type: application/json');
+        }
+
+        echo json_encode(['error' => $incident->failure->message, 'correlation_id' => $incident->correlationId]);
+    },
+    correlate: static fn(): ?string => $_SERVER['HTTP_X_REQUEST_ID'] ?? null,
+);
+
+Runtime::boot()->useErrorHandler($errors)->run($kernel);
+```
+
+With a container, bind the handler under the contract's name and `RuntimeFactory` hands it to the runtime:
+
+```php
+// illustrative — any kariricode/contract BindableContainer
+use KaririCode\Contract\ErrorHandling\ErrorHandler as ErrorHandlerContract;
+use KaririCode\Runtime\Runtime;
+
+$container->bind(ErrorHandlerContract::class, static fn(): ErrorHandlerContract => $errors, singleton: true);
+$container->get(Runtime::class)->run($kernel);
+```
+
+- The respond closure answers what the net takes itself, an uncaught Throwable or a fatal error at shutdown; a failed request is answered by the request bracket, with the generic 500.
+- The generic 500 does not carry the correlation ID; the report does.
+- A malformed request and a failing lifecycle hook stay PSR-3 records.
+
 ## Worker recycling
 
 After each response, the worker stops serving when it has served `KARIRICODE_MAX_REQUESTS` requests (failed ones included) or when real memory exceeds `KARIRICODE_MEMORY_LIMIT_MB` — by default 80% of PHP's `memory_limit`, so the recycle happens before PHP's own fatal error. Garbage collection also runs after each response, off the client's critical path. See [ADR-003](docs/adr/ADR-003-memory-based-recycling.md) and [ADR-005](docs/adr/ADR-005-worker-loop-ownership.md).
@@ -195,6 +238,7 @@ Malformed values fail at boot (RT_9402) instead of silently becoming defaults. W
 - One request at a time per worker process: coroutine concurrency inside a process is not supported, and Swoole runs with coroutines off; concurrency comes from worker processes ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md)).
 - Swoole is never detected: it runs only with `KARIRICODE_RUNTIME_DRIVER=swoole` ([ADR-001](docs/adr/ADR-001-driver-abstraction.md)).
 - Workers recycle by memory threshold; state a service keeps outside the request sandbox survives between requests until the worker recycles ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).
+- The process-level net is opt-in: without an error handler, a PHP warning in a request stays a warning and a fatal error is left to PHP. With one, the generic 500 still carries no correlation ID; the report does ([ADR-009](docs/adr/ADR-009-the-error-handler.md)).
 
 ## Architecture
 
@@ -223,7 +267,7 @@ kariricode/runtime ── PSR-7 / PSR-15 boundary (nyholm), PSR-3 logging, PSR-1
 FrankenPHP · RoadRunner · Swoole · PHP-FPM
 ```
 
-Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)). The runtime depends only on PSR packages, kariricode/contract and kariricode/exception.
+Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)); kariricode/error-handling, or any implementation of kariricode/contract's `ErrorHandling\ErrorHandler`, is the process-level net the runtime installs ([ADR-009](docs/adr/ADR-009-the-error-handler.md)). The runtime depends only on PSR packages, kariricode/contract and kariricode/exception.
 
 ## Errors
 
@@ -271,12 +315,12 @@ composer security                # validate, audit of both locks, secret scan
 composer sbom                    # CycloneDX 1.5
 ```
 
-The measured results and open items are in [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md), and the judgment calls of 4.0 in [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md); the threat model in [SECURITY.md](SECURITY.md); how to contribute in [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions: [ADR-001](docs/adr/ADR-001-driver-abstraction.md) to [ADR-008](docs/adr/ADR-008-exceptions-on-the-family-bases.md). Full specification and errata: [SPEC-001](docs/spec/SPEC-001-runtime-v4.md). Changes: [CHANGELOG](CHANGELOG.md).
+The measured results and open items are in [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md), and the judgment calls of 4.0 in [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md); the threat model in [SECURITY.md](SECURITY.md); how to contribute in [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions: [ADR-001](docs/adr/ADR-001-driver-abstraction.md) to [ADR-009](docs/adr/ADR-009-the-error-handler.md). Full specification and errata: [SPEC-001](docs/spec/SPEC-001-runtime-v4.md). Changes: [CHANGELOG](CHANGELOG.md).
 
 ## Documentation
 
 - [SPEC-001 — KaririCode\Runtime](docs/spec/SPEC-001-runtime-v4.md)
-- [Architecture decision records](docs/adr) (8)
+- [Architecture decision records](docs/adr) (9)
 - [QD-V460-COMPLIANCE: kariricode/runtime](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/runtime 4.0.5](docs/quality/QD-V433-COMPLIANCE.md)
 
