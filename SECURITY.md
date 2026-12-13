@@ -2,7 +2,7 @@
 
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
-Specification V4.3.3 §20–§24 and §32.
+Specification 4.6.0 §20–§24 and §32.
 
 ## Reporting a vulnerability
 
@@ -14,7 +14,8 @@ vulnerabilities. The fix timeline is agreed per report.
 
 | Version | Status |
 |---|---|
-| 4.0.5 | Release pending (see `docs/quality/QD-V433-COMPLIANCE.md`) |
+| 4.1.x | Supported |
+| 4.0.5 | Not supported: fixes ship in 4.1.x, which breaks nothing (§32.3); update within `^4.0` |
 | < 4.0.5 | Not supported: never installable (SPEC-001 E44) |
 
 ## Threat Model
@@ -36,7 +37,8 @@ environment (KARIRICODE_*) ──► Environment ──► WorkerConfig ──�
 | Threat | Control in this package | Residual risk | ASVS 5.0 |
 |---|---|---|---|
 | Request state reaching the next request (tenant, identity, locale) | `RequestSandbox` snapshots every registered `Sandboxable` before a request and restores all of them after it; a failed restore ends the worker (RT_9430); Swoole runs without coroutines, so requests in one process never interleave (ADR-002, ADR-006) | A service that is not registered, and static or global state in application code, keep what the last request left | V14 Data Protection, V15 Secure Coding and Architecture |
-| Error details reaching clients | A handler failure is answered with a fixed JSON 500 and logged under PSR-3's `exception` key; a malformed RoadRunner payload gets a 400 | The logger's sink receives the details and must protect them; output the application already flushed cannot be recalled, so `emitServerError()` then sends nothing more | V16.5 Error Handling |
+| Error details reaching clients | A handler failure is answered with a fixed JSON 500 and logged under PSR-3's `exception` key or, with an error handler, reported through it once under a correlation ID (ADR-009); a malformed RoadRunner payload gets a 400 | The logger's sink, or the error handler's reporter, receives the details and must protect them; output the application already flushed cannot be recalled, so `emitServerError()` then sends nothing more | V16.5 Error Handling |
+| Warnings and fatal errors in a request | With an error handler, `run()` installs it before the driver serves: a warning becomes an `ErrorException` the request bracket answers with the generic 500, and a fatal error is the handler's to report and answer (ADR-009) | Without one, PHP's own handlers stay: a warning does not fail the request, and what a fatal error shows depends on `display_errors`, which must be off in production | V16.5 Error Handling |
 | Corrupted responses from stray output | `fromGlobals()` opens a buffer that `emit()` discards; the status travels with every `header()` call, so a `Location` header cannot turn a 202 into a 302 (E33) | Output the application flushes itself (`ob_flush()`, `flush()`) before `emit()` reaches the client | V15 Secure Coding and Architecture |
 | Header injection and lost headers | Headers come from PSR-7 messages, whose implementation (nyholm/psr7) rejects CR and LF; PHP's `header()` refuses a value with a new line; Swoole receives each header's values as one list, so every `Set-Cookie` is sent (E27) | A PSR-7 implementation that skips validation still meets PHP's and Swoole's own refusal | V1 Encoding and Sanitization |
 | Memory exhaustion in long-running workers | Recycling by request count and by memory, by default at 80 % of `memory_limit`; garbage collection after each response; `ignore_user_abort(true)` in FrankenPHP so aborted connections cannot wedge a worker (ADR-003, ADR-005) | One request can still reach `memory_limit`; request timeouts and process limits belong to the server (Caddy, the RoadRunner supervisor, `pm.max_requests`) | V15 Secure Coding and Architecture |
@@ -57,9 +59,10 @@ application; the threat model above gives the reasoning. Requirement texts:
 | V15.1.2 SBOM | 2 | `composer.lock` committed; `composer sbom` writes CycloneDX 1.5; `composer security` audits both locks (see Supply Chain) | keep the application's own inventory | CI, `composer sbom` |
 | V15.2.2 resource-demanding functionality | 2 | workers recycle by request count and by memory, by default at 80 % of `memory_limit`, with garbage collection after each response | set request timeouts and process limits in the server | `WorkerConfigTest::testDefaultMemoryThresholdStaysBelowPhpMemoryLimit`, `FrankenPhpDriverTest::testMemoryThresholdRecyclesAndEmitsTheEvent` |
 | V15.3.4 client address | 2 | `REMOTE_ADDR` comes from the server (the SAPI or Swoole's `remote_addr`); `X-Forwarded-For` stays an ordinary header | behind a proxy, resolve the client address with a trusted-proxy middleware | `HttpMessageFactory` (server parameters) |
-| V16.3.4 unexpected errors logged | 2 | a handler failure and a rejected request are logged with the exception under PSR-3's `exception` key | point the logger at a sink untrusted parties cannot read | `testRequestFailedLogsTheExceptionUnderThePsr3Key`, `testRejectedRequestLogsTheExceptionUnderThePsr3Key` |
+| V16.3.4 unexpected errors logged | 2 | a handler failure and a rejected request are logged with the exception under PSR-3's `exception` key; with an error handler, a handler failure is reported through it instead, once, under its correlation ID (ADR-009) | point the logger, or the error handler's reporter, at a sink untrusted parties cannot read | `testRequestFailedLogsTheExceptionUnderThePsr3Key`, `testRejectedRequestLogsTheExceptionUnderThePsr3Key`, `WorkerLifecycleTest::testWithAnErrorHandlerAFailedRequestIsReportedThroughItInsteadOfLogged` |
 | V16.5.1 generic error messages | 2 | a handler failure gets a fixed JSON 500 and a malformed RoadRunner payload a 400, without details; rejected configuration values stay in `$subject` | — | `CliServerTest::testFailureAnswersGeneric500WithoutDetails`, `RoadRunnerDriverTest::testHandlerFailureAnswersGeneric500WithoutLeakingTheException`, `testMalformedPayloadGets400AndServingContinues`, `HttpMessageFactoryTest::testGenericErrorResponsesDoNotCarryDetails`, `ExceptionTest::testTheRejectedValueIsTheSubjectNotPartOfTheMessage` |
 | V16.5.3 fail securely | 2 | no fallback driver; strict environment parsing; a restore failure is reported with its first cause (RT_9430) and the request still ends; stray output never changes the status or the headers, and every cookie is sent | bind Swoole to an internal address or put it behind a proxy | `RuntimeTest::testUnavailableExplicitDriverFailsInsteadOfFallingBack`, `testARestoreFailureKeepsTheServicesAndTheFirstCause`, `testRequestEndIsEmittedEvenWhenRestoreFails`, `CliServerTest::testStrayOutputDoesNotCorruptStatusOrHeaders`, `HttpMessageFactoryTest::testEmitPassesTheStatusToEveryHeaderAndKeepsEveryCookie` |
+| V16.5.4 a last-resort handler | 3 | `run()` installs the error handler given to `useErrorHandler()`, or bound in the container, before the driver serves; each failed request is reported through it once and the worker goes on | give one: kariricode/error-handling implements the contract's port | `RuntimeTest::testTheErrorHandlerReportsTheFailedRequestsOfTheSharedLifecycle`, `RuntimeFactoryTest::testUsesTheErrorHandlerBoundUnderTheContractsName`, `ErrorHandlerServerTest::testAWarningBecomesAFailedRequestReportedUnderTheRequestId`, `testAFailedRequestIsReportedOnceAndItsDetailsStayOutOfTheResponse` |
 
 Headers come from PSR-7 messages, whose implementation (nyholm/psr7) rejects CR
 and LF, and PHP's `header()` refuses a value with a new line; the runtime adds no
@@ -85,13 +88,19 @@ self-test run in CI.
 - The toolchain is pinned in `devkit.php`; CI installs kcode with a verified
   checksum, pins every action by its full commit SHA and runs the
   dependency review on pull requests.
-- Release tags are created by the maintainer (Spec V4.3.3 §32).
+- Release tags are created and signed by the maintainer (Specification
+  4.6.0 §32.2).
 
 ## Hardening checklist for applications
 
 - Register every service that holds request state in `$runtime->sandbox`.
 - Keep request state out of static properties and globals.
-- Point the PSR-3 logger at a sink that untrusted parties cannot read.
+- Point the PSR-3 logger, and the error handler's reporter, at a sink that
+  untrusted parties cannot read.
+- Keep `display_errors` off in production.
+- Give the worker an error handler (`useErrorHandler()`, or bind one in the
+  container) for a last-resort net that reports each failure once, under a
+  correlation ID (ADR-009).
 - Set request timeouts and process limits in the server.
 - Bind Swoole to an internal address, or put it behind a proxy.
 - Resolve client addresses behind proxies with a trusted-proxy middleware.
