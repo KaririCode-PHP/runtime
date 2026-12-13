@@ -21,9 +21,9 @@ Keeps a PSR-15 application booted between requests on FrankenPHP, RoadRunner or 
 - [Worker recycling](#worker-recycling)
 - [Framework integration and custom drivers](#framework-integration-and-custom-drivers)
 - [Environment variables](#environment-variables)
+- [Limits](#limits)
 - [Architecture](#architecture)
 - [Ecosystem](#ecosystem)
-- [Limits](#limits)
 - [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
@@ -190,6 +190,12 @@ $runtime = Runtime::boot(
 
 Malformed values fail at boot (RT_9402) instead of silently becoming defaults. Worker counts and request timeouts for FrankenPHP, RoadRunner and PHP-FPM belong to the server configuration.
 
+## Limits
+
+- One request at a time per worker process: coroutine concurrency inside a process is not supported, and Swoole runs with coroutines off; concurrency comes from worker processes ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md)).
+- Swoole is never detected: it runs only with `KARIRICODE_RUNTIME_DRIVER=swoole` ([ADR-001](docs/adr/ADR-001-driver-abstraction.md)).
+- Workers recycle by memory threshold; state a service keeps outside the request sandbox survives between requests until the worker recycles ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).
+
 ## Architecture
 
 ```
@@ -219,12 +225,6 @@ FrankenPHP · RoadRunner · Swoole · PHP-FPM
 
 Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)). The runtime depends only on PSR packages, kariricode/contract and kariricode/exception.
 
-## Limits
-
-- One request at a time per worker process: coroutine concurrency inside a process is not supported, and Swoole runs with coroutines off; concurrency comes from worker processes ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md)).
-- Swoole is never detected: it runs only with `KARIRICODE_RUNTIME_DRIVER=swoole` ([ADR-001](docs/adr/ADR-001-driver-abstraction.md)).
-- Workers recycle by memory threshold; state a service keeps outside the request sandbox survives between requests until the worker recycles ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).
-
 ## Errors
 
 Every exception implements `KaririCode\Runtime\Exception\RuntimeException`, carries an `RtCode` case in `$errorCode` (block 9400–9499 of the ecosystem registry) and extends the kariricode/exception base of one family ([ADR-008](docs/adr/ADR-008-exceptions-on-the-family-bases.md)). Messages start with `[RT_<code>]`; a rejected value stays in `$subject`, out of the message.
@@ -246,14 +246,13 @@ This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | V4.3.3 |
+| KaririCode Specification | 4.6.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | RT 9400–9499 |
 
 The ASVS 5.0 requirements, one by one, with the tests behind them:
-[SECURITY.md](SECURITY.md#asvs-50-requirement-map). The quality gates and their
-latest results: [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md).
+[SECURITY.md](SECURITY.md#asvs-50-requirement-map).
 
 ## Compatibility
 
@@ -261,7 +260,7 @@ The 27 public types tagged `@api` are covered: within 4.x, a release does not re
 
 ## Development
 
-The eight gates of KaririCode Specification V4.3.3 §29.1 run through KaririCode Devkit with the configs committed here ([ADR-007](docs/adr/ADR-007-toolchain-through-kcode.md)):
+The gates of KaririCode Specification 4.6.0 §29.1 run through KaririCode Devkit with the configs committed here ([ADR-007](docs/adr/ADR-007-toolchain-through-kcode.md)):
 
 ```bash
 composer install && kcode init   # the runtime, then the toolchain pinned in devkit.php
@@ -272,12 +271,13 @@ composer security                # validate, audit of both locks, secret scan
 composer sbom                    # CycloneDX 1.5
 ```
 
-The measured results, open items and judgment calls are in [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md); the threat model in [SECURITY.md](SECURITY.md); how to contribute in [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions: [ADR-001](docs/adr/ADR-001-driver-abstraction.md) to [ADR-008](docs/adr/ADR-008-exceptions-on-the-family-bases.md). Full specification and errata: [SPEC-001](docs/spec/SPEC-001-runtime-v4.md). Changes: [CHANGELOG](CHANGELOG.md).
+The measured results and open items are in [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md), and the judgment calls of 4.0 in [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md); the threat model in [SECURITY.md](SECURITY.md); how to contribute in [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions: [ADR-001](docs/adr/ADR-001-driver-abstraction.md) to [ADR-008](docs/adr/ADR-008-exceptions-on-the-family-bases.md). Full specification and errata: [SPEC-001](docs/spec/SPEC-001-runtime-v4.md). Changes: [CHANGELOG](CHANGELOG.md).
 
 ## Documentation
 
 - [SPEC-001 — KaririCode\Runtime](docs/spec/SPEC-001-runtime-v4.md)
 - [Architecture decision records](docs/adr) (8)
+- [QD-V460-COMPLIANCE: kariricode/runtime](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/runtime 4.0.5](docs/quality/QD-V433-COMPLIANCE.md)
 
 ## Security
