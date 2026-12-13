@@ -188,6 +188,8 @@ $container->bind(ErrorHandlerContract::class, static fn(): ErrorHandlerContract 
 $container->get(Runtime::class)->run($kernel);
 ```
 
+kariricode/error-handling 1.2's `ErrorHandlingServiceProvider` makes that binding itself, reporting to the container's PSR-3 logger when one is bound; list it next to `RuntimeServiceProvider`.
+
 - The respond closure answers what the net takes itself, an uncaught Throwable or a fatal error at shutdown; a failed request is answered by the request bracket, with the generic 500.
 - The generic 500 does not carry the correlation ID; the report does.
 - A malformed request and a failing lifecycle hook stay PSR-3 records.
