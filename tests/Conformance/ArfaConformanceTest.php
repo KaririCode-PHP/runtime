@@ -400,7 +400,7 @@ final class ArfaConformanceTest extends TestCase
             self::at($composer, 'extra', 'kariricode'),
             'Spec V4.3.3 E-044 and gate G4',
         );
-        self::assertSame('^2.11', self::at($composer, 'require', 'kariricode/contract'));
+        self::assertSame('^2.15', self::at($composer, 'require', 'kariricode/contract'));
         self::assertSame('^2.0.3', self::at($composer, 'require', 'kariricode/exception'));
         self::assertSame('^2.0', self::at($composer, 'require', 'psr/container'));
         self::assertSame('^2.0', self::at($composer, 'require', 'psr/http-message'));
@@ -459,7 +459,7 @@ final class ArfaConformanceTest extends TestCase
     public function documentationFollowsTheCanonicalLayout(): void
     {
         $adrs = self::glob('/docs/adr/ADR-*.md');
-        self::assertCount(8, $adrs);
+        self::assertCount(9, $adrs);
 
         foreach ($adrs as $path) {
             $adr = (string) file_get_contents($path);

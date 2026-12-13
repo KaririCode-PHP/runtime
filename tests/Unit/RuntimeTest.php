@@ -10,6 +10,7 @@ use KaririCode\Runtime\Exception\ConfigurationException;
 use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
 use KaririCode\Runtime\Runtime;
 use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Tests\Fixture\RecordingErrorHandler;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\TestRuntimeDriver;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
@@ -57,6 +58,41 @@ final class RuntimeTest extends TestCase
         self::assertSame($runtime, $runtime->addLifecycleHook($hook));
         $driver->lifecycle->emit(WorkerEvent::Started);
         self::assertSame([WorkerEvent::Started], $hook->events);
+    }
+
+    public function testThereIsNoErrorHandlerUntilOneIsGiven(): void
+    {
+        self::assertNull(Runtime::boot(new WorkerConfig(DriverType::PhpFpm))->errorHandler);
+    }
+
+    public function testTheErrorHandlerReportsTheFailedRequestsOfTheSharedLifecycle(): void
+    {
+        $driver = null;
+        $runtime = Runtime::boot(
+            new WorkerConfig(DriverType::Swoole),
+            driverFactory: static function (RequestSandbox $s, WorkerLifecycle $l) use (&$driver): TestRuntimeDriver {
+                return $driver = new TestRuntimeDriver($s, $l);
+            },
+        );
+        self::assertInstanceOf(TestRuntimeDriver::class, $driver);
+        $errors = new RecordingErrorHandler();
+        $failure = new \LogicException('connection to db.internal refused');
+
+        self::assertSame($runtime, $runtime->useErrorHandler($errors));
+        $driver->lifecycle->requestFailed($failure);
+
+        self::assertSame($errors, $runtime->errorHandler);
+        self::assertSame([$failure], $errors->reported);
+        self::assertSame(0, $errors->installations, 'run() installs it, not boot()');
+    }
+
+    public function testALaterErrorHandlerReplacesTheFirst(): void
+    {
+        $first = new RecordingErrorHandler('first');
+        $second = new RecordingErrorHandler('second');
+        $runtime = Runtime::boot(new WorkerConfig(DriverType::PhpFpm))->useErrorHandler($first)->useErrorHandler($second);
+
+        self::assertSame($second, $runtime->errorHandler);
     }
 
     public function testUnavailableExplicitDriverFailsInsteadOfFallingBack(): void

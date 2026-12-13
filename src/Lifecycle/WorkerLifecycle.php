@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Lifecycle;
 
+use KaririCode\Contract\ErrorHandling\ErrorHandler;
 use KaririCode\Runtime\Contract\WorkerLifecycleHook;
 use KaririCode\Runtime\Enum\RecycleReason;
 use KaririCode\Runtime\Enum\WorkerEvent;
@@ -18,6 +19,10 @@ use Throwable;
 // Exceptions are logged under the 'exception' context key, the key
 // PSR-3 reserves for Throwable objects, so Monolog/Sentry handlers
 // capture the stack trace. Nothing here ever reaches the HTTP client.
+//
+// With an error handler (ADR-009), a failed request is reported through
+// it instead, once and under its correlation ID, by the same reporter as
+// the failures nothing caught.
 //
 // A failing hook is logged and skipped: an observability plugin must
 // never take request handling down with it.
@@ -57,6 +62,8 @@ final class WorkerLifecycle
     /** Monotonic start time in nanoseconds (hrtime). */
     private readonly int $startNs;
 
+    private ?ErrorHandler $errorHandler = null;
+
     public function __construct(
         private readonly LoggerInterface $logger = new NullLogger(),
     ) {
@@ -88,12 +95,25 @@ final class WorkerLifecycle
         }
     }
 
+    /**
+     * Reports each failed request through the process-level net, once and
+     * under its correlation ID, in place of the PSR-3 error record (ADR-009).
+     */
+    public function useErrorHandler(ErrorHandler $errorHandler): void
+    {
+        $this->errorHandler = $errorHandler;
+    }
+
     /** The request handler threw; the client received a generic 500. */
     public function requestFailed(Throwable $exception): void
     {
-        $this->logger->error('Unhandled exception while handling a request', [
-            'exception' => $exception,
-        ]);
+        if ($this->errorHandler === null) {
+            $this->logger->error('Unhandled exception while handling a request', [
+                'exception' => $exception,
+            ]);
+        } else {
+            $this->errorHandler->report($exception);
+        }
 
         $this->emit(WorkerEvent::RequestFailed);
     }

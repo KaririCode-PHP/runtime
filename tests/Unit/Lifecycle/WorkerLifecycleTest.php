@@ -8,6 +8,7 @@ use KaririCode\Runtime\Contract\WorkerLifecycleHook;
 use KaririCode\Runtime\Enum\RecycleReason;
 use KaririCode\Runtime\Enum\WorkerEvent;
 use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
+use KaririCode\Runtime\Tests\Fixture\RecordingErrorHandler;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
 use LogicException;
@@ -70,6 +71,45 @@ final class WorkerLifecycleTest extends TestCase
         self::assertCount(1, $errors);
         self::assertSame($exception, $errors[0]['context']['exception']);
         self::assertSame([WorkerEvent::RequestFailed], $hook->events);
+    }
+
+    public function testWithAnErrorHandlerAFailedRequestIsReportedThroughItInsteadOfLogged(): void
+    {
+        $logger = new RecordingLogger();
+        $hook = new RecordingHook();
+        $errors = new RecordingErrorHandler();
+        $lifecycle = new WorkerLifecycle($logger);
+        $lifecycle->addHook($hook);
+        $lifecycle->useErrorHandler($errors);
+        $exception = new LogicException('connection to db.internal refused');
+
+        $lifecycle->requestFailed($exception);
+
+        self::assertSame([$exception], $errors->reported, 'reported once, through the net');
+        self::assertSame([], $logger->recordsAt(LogLevel::ERROR), 'not logged a second time');
+        self::assertSame([WorkerEvent::RequestFailed], $hook->events);
+        self::assertSame(0, $errors->installations, 'the runtime installs it, not the lifecycle');
+    }
+
+    public function testAnErrorHandlerLeavesRejectedRequestsAndHookFailuresToTheLogger(): void
+    {
+        $logger = new RecordingLogger();
+        $errors = new RecordingErrorHandler();
+        $lifecycle = new WorkerLifecycle($logger);
+        $lifecycle->useErrorHandler($errors);
+        $lifecycle->addHook(new class implements WorkerLifecycleHook {
+            public function onWorkerEvent(WorkerEvent $event): void
+            {
+                throw new LogicException('hook broke');
+            }
+        });
+
+        $lifecycle->requestRejected(new LogicException('bad frame'));
+        $lifecycle->emit(WorkerEvent::Started);
+
+        self::assertSame([], $errors->reported);
+        self::assertCount(1, $logger->recordsAt(LogLevel::WARNING));
+        self::assertCount(1, $logger->recordsAt(LogLevel::ERROR));
     }
 
     public function testMemoryRecycleEmitsMemoryLimitExceeded(): void

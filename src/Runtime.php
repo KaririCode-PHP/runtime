@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Runtime;
 
 use Closure;
+use KaririCode\Contract\ErrorHandling\ErrorHandler;
 use KaririCode\Runtime\Contract\RuntimeDriver;
 use KaririCode\Runtime\Contract\WorkerLifecycleHook;
 use KaririCode\Runtime\Driver\FrankenPhpDriver;
@@ -28,7 +29,14 @@ use Psr\Log\NullLogger;
 //
 //   $runtime = Runtime::boot();
 //   $runtime->sandbox->register('tenant', $tenantRegistry);
+//   $runtime->useErrorHandler($errors);         // optional (ADR-009)
 //   $runtime->run($kernel);                     // never returns
+//
+// An error handler, the process-level net of kariricode/contract's
+// ErrorHandling port, is installed by run() before the driver serves,
+// and every failed request is reported through it. Without one, nothing
+// changes: a failed request is logged through PSR-3, and PHP's own
+// handlers stay in place.
 //
 // Driver resolution has no silent fallback: a detected or explicit
 // driver whose requirements are missing raises RT_9401 at boot.
@@ -51,22 +59,27 @@ use Psr\Log\NullLogger;
  *
  * Thread-safety: one instance per worker process.
  *
- * Side effects: run() serves requests and ends the process with exit(0).
+ * Side effects: run() installs the error handler, when there is one,
+ * serves requests and ends the process with exit(0).
  *
  * Example:
  *
  *     $runtime = Runtime::boot();
  *     $runtime->sandbox->register('tenant', $tenantRegistry);
+ *     $runtime->useErrorHandler($errors); // optional: the process-level net
  *     $runtime->run($kernel); // never returns
  *
- * References: ADR-001, ADR-005; SPEC-001 §2. ARFA 1.3 P1: an explicit
- * composition root.
+ * References: ADR-001, ADR-005, ADR-009; SPEC-001 §2. ARFA 1.3 P1: an
+ * explicit composition root.
  *
  * @api
  */
 final class Runtime
 {
     public readonly RequestSandbox $sandbox;
+
+    /** The process-level net run() installs; null until useErrorHandler() names one. */
+    public private(set) ?ErrorHandler $errorHandler = null;
 
     private readonly WorkerLifecycle $lifecycle;
 
@@ -106,14 +119,30 @@ final class Runtime
     }
 
     /**
-     * Serves until the driver's loop ends (recycle or server shutdown),
-     * then exits so the process manager can start a fresh worker.
+     * Installs the error handler, when there is one, serves until the
+     * driver's loop ends (recycle or server shutdown), then exits so the
+     * process manager can start a fresh worker.
      */
     public function run(RequestHandlerInterface $handler): never
     {
+        $this->errorHandler?->install();
         $this->driver->serve($handler);
 
         exit(0);
+    }
+
+    /**
+     * Gives the worker the process-level net: run() installs it before the
+     * driver serves, and each failed request is reported through it, once,
+     * under its correlation ID, in place of the PSR-3 error record (ADR-009).
+     * A later call replaces it before run().
+     */
+    public function useErrorHandler(ErrorHandler $errorHandler): self
+    {
+        $this->errorHandler = $errorHandler;
+        $this->lifecycle->useErrorHandler($errorHandler);
+
+        return $this;
     }
 
     public function addLifecycleHook(WorkerLifecycleHook $hook): self

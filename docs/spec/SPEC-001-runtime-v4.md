@@ -3,12 +3,12 @@
 | Field | Value |
 |---|---|
 | Package | `kariricode/runtime` |
-| Version | 4.0.5 |
+| Version | 4.1.0 |
 | Architecture | ARFA 1.3 — **Level 1 (Structural)**: P1, P4, P5 |
 | Code quality | KaririCode Specification V4.3.3 ([QD-V433-COMPLIANCE](../quality/QD-V433-COMPLIANCE.md)) |
 | Error codes | RT 9400–9499 (`RtCode`, kariricode/exception) |
 | PHP | ^8.4 |
-| Runtime dependencies | PSR (container, http-message, http-server-handler, log), kariricode/contract (DI ports), kariricode/exception (family bases) |
+| Runtime dependencies | PSR (container, http-message, http-server-handler, log), kariricode/contract (DI ports, the error-handling port), kariricode/exception (family bases) |
 
 ## 1. Overview
 
@@ -25,11 +25,15 @@ Runtime::boot(config, logger, sandbox, driverFactory)
   ├─ isAvailable() before construction → RT_9401 (no fallback)
   └─ driver->configure(config)
 
+Runtime::useErrorHandler(errorHandler)   optional: the process-level net (ADR-009)
+
 Runtime::run(handler): never
+  └─ errorHandler?->install()          before serving; idempotent
   └─ driver->serve(handler)            transport loop, returns on stop
        └─ RequestCycle::run(handle, respondWithServerError)
             RequestBegin → sandbox.before() → handle()
-              └─ Throwable → PSR-3 error {exception} → RequestFailed → generic 500
+              └─ Throwable → errorHandler->report() when set, else PSR-3 error {exception}
+                           → RequestFailed → generic 500
             → account (served, ns) → sandbox.after() [restore all] → RequestEnd
        gc_collect_cycles()             after the response
        WorkerConfig::recycleReason()   decision outside the transport callback
@@ -43,6 +47,7 @@ Runtime::run(handler): never
 | `RuntimeDriver` | `static isAvailable()`, `configure()`, `serve(): void`, `metrics()` | `serve()` returns when the worker must stop; `never` implementations remain compatible |
 | `Sandboxable` | `snapshot()`, `restore()` | Public API consumed by other components (e.g. tenancy registry); unchanged |
 | `WorkerLifecycleHook` | `onWorkerEvent(WorkerEvent)` | Failing hooks are logged and skipped |
+| kariricode/contract `ErrorHandling\ErrorHandler` | `install()`, `report(): Incident` | Consumed, optional (4.1.0, ADR-009): `run()` installs it; a failed request is reported through it, once, in place of the PSR-3 error record; `RuntimeFactory` takes it from the container under the contract's name |
 
 ## 4. Driver Matrix
 
@@ -89,6 +94,8 @@ Worker count for other runtimes is configured in the server: Caddyfile `worker {
 
 Every exception implements the marker `RuntimeException` and extends the kariricode/exception base of one family: Configuration (`ConfigurationException`, an `InvalidArgumentException`), ContainerFailure (`ContainerEntryException`) and Runtime (`SandboxException`). Rejected values stay in `ConfigurationException::$subject` (E-047; ADR-008).
 
+With an error handler (4.1.0, ADR-009), what the runtime does not catch is the net's: `run()` installs it, so a PHP error that `error_reporting()` lets through is thrown as an `ErrorException` where it happens, and the request bracket answers it like any other failure; a fatal error and a Throwable that leaves the driver's loop are reported and answered by the net. A failed request is reported through the net once, under its correlation ID; the generic 500 does not carry the ID.
+
 ## 8. Lifecycle Events and Observability (P5)
 
 | Event | Value | Emitted |
@@ -100,7 +107,7 @@ Every exception implements the marker `RuntimeException` and extends the kariric
 | `MemoryLimitExceeded` | `worker.memory_limit_exceeded` | memory recycle |
 | `Stopping` | `worker.stopping` | every exit path (recycle, server shutdown) |
 
-PSR-3 records: `error` (handler failure, hook failure, with `exception`), `warning` (malformed RoadRunner payload), `info` (recycle reason, memory, uptime), `debug` (every event). `RuntimeResult` provides handled/failed counts, failure rate, uptime, peak memory and mean duration. Traces and profiles are delegated to hooks and PSR-15 middleware: the package stays free of non-PSR dependencies.
+PSR-3 records: `error` (handler failure without an error handler, hook failure, with `exception`), `warning` (malformed RoadRunner payload), `info` (recycle reason, memory, uptime), `debug` (every event). `RuntimeResult` provides handled/failed counts, failure rate, uptime, peak memory and mean duration. Traces and profiles are delegated to hooks and PSR-15 middleware: the package stays free of non-PSR dependencies.
 
 ## 9. HTTP Boundary
 
@@ -318,6 +325,8 @@ Refuted during review: OpenSwoole incompatibility — v22 keeps the `\Swoole` na
 - quioteframework/worker-swoole — https://github.com/quioteframework/worker-swoole
 - OpenSwoole `Response::header()` — https://openswoole.com/docs/modules/swoole-http-response-header
 - OpenSwoole releases — https://github.com/openswoole/ext-openswoole/releases
+- kariricode/contract ADR-012 (the error-handling port) — https://github.com/KaririCode-PHP/contract/blob/main/docs/adr/ADR-012-the-error-handling-port.md
+- KaririCode Specification ADR-001 (protocol-agnostic error model), decision 6 — https://github.com/KaririCode-PHP/specification/blob/main/adr/ADR-001-protocol-agnostic-error-model.md
 - utopia-php/http PR #258 — https://github.com/utopia-php/http/pull/258
 - PHP `header()` — https://www.php.net/manual/en/function.header.php
 - nyholm/psr7-server — https://github.com/Nyholm/psr7-server

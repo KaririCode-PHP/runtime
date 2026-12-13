@@ -5,10 +5,12 @@ declare(strict_types=1);
 namespace KaririCode\Runtime\Tests\Unit\Provider;
 
 use KaririCode\Runtime\Enum\DriverType;
+use KaririCode\Contract\ErrorHandling\ErrorHandler;
 use KaririCode\Runtime\Exception\ContainerEntryException;
 use KaririCode\Runtime\Provider\RuntimeFactory;
 use KaririCode\Runtime\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\InMemoryContainer;
+use KaririCode\Runtime\Tests\Fixture\RecordingErrorHandler;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -39,6 +41,32 @@ final class RuntimeFactoryTest extends TestCase
         $runtime = (new RuntimeFactory())($container);
 
         self::assertSame([], $runtime->sandbox->serviceIds);
+        self::assertNull($runtime->errorHandler);
+    }
+
+    public function testUsesTheErrorHandlerBoundUnderTheContractsName(): void
+    {
+        $errors = new RecordingErrorHandler();
+        $container = new InMemoryContainer();
+        $container->set(WorkerConfig::class, new WorkerConfig(DriverType::PhpFpm));
+        $container->set(ErrorHandler::class, $errors);
+
+        $runtime = (new RuntimeFactory())($container);
+
+        self::assertSame($errors, $runtime->errorHandler);
+        self::assertSame(0, $errors->installations, 'run() installs it');
+    }
+
+    public function testRejectsAnErrorHandlerEntryOfTheWrongType(): void
+    {
+        $container = new InMemoryContainer();
+        $container->set(WorkerConfig::class, new WorkerConfig(DriverType::PhpFpm));
+        $container->set(ErrorHandler::class, new \stdClass());
+
+        $this->expectException(ContainerEntryException::class);
+        $this->expectExceptionCode(9420);
+
+        (new RuntimeFactory())($container);
     }
 
     public function testRejectsEntriesOfTheWrongType(): void
