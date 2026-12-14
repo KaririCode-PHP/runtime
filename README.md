@@ -62,7 +62,7 @@ A persistent process brings two obligations this package handles for you:
 composer require kariricode/runtime kariricode/http
 
 # RoadRunner
-composer require kariricode/runtime kariricode/http spiral/roadrunner-http spiral/roadrunner-worker
+composer require kariricode/runtime kariricode/http "spiral/roadrunner-http:^3.6.1" spiral/roadrunner-worker
 
 # Swoole also needs the extension (ext-openswoole 22+ works through its \Swoole namespace)
 pecl install swoole

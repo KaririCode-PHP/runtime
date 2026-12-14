@@ -31,13 +31,13 @@
     "require-dev": {
         "kariricode/http": "^4.2",
         "psr/http-factory": "^1.1",
-        "spiral/roadrunner-http": "^3.5",
+        "spiral/roadrunner-http": "^3.6.1",
         "spiral/roadrunner-worker": "^3.6.1",
         "swoole/ide-helper": "^6.0"
     },
     "suggest": {
         "kariricode/http": "Required by every driver (PSR-7/PSR-17 implementation)",
-        "spiral/roadrunner-http": "Required by the RoadRunner driver (PSR-7 worker)",
+        "spiral/roadrunner-http": "Required by the RoadRunner driver (PSR-7 worker, ^3.6.1)",
         "spiral/roadrunner-worker": "Required by the RoadRunner driver (worker relay)",
         "ext-swoole": "Required by the Swoole driver (ext-openswoole 22+ also works through its \\Swoole namespace)"
     },
