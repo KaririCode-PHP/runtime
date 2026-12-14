@@ -75,6 +75,9 @@ jobs:
           name: sbom
           path: sbom.cdx.json
 
+      - name: Run suites with pinned optimized HTTP (KC-28I)
+        run: bash tools/test-http.sh
+
   lowest:
     name: Tests (PHP 8.5, lowest dependencies)
     runs-on: ubuntu-24.04
@@ -104,6 +107,9 @@ jobs:
 
       - name: The suites
         run: composer test
+
+      - name: Run suites with pinned optimized HTTP (KC-28I)
+        run: bash tools/test-http.sh
 
   dependency-review:
     name: Dependency review
