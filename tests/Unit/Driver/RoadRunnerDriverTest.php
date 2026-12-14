@@ -17,8 +17,8 @@ use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use LogicException;
-use Nyholm\Psr7\Response;
-use Nyholm\Psr7\ServerRequest;
+use KaririCode\Http\Message\Response;
+use KaririCode\Http\Message\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
 use Spiral\RoadRunner\WorkerInterface;
@@ -41,7 +41,7 @@ final class RoadRunnerDriverTest extends TestCase
         $fake = new FakePsr7Worker([new ServerRequest('GET', '/a'), new ServerRequest('GET', '/b'), null], self::createStub(WorkerInterface::class));
 
         $this->driver($fake, new WorkerConfig(DriverType::RoadRunner, maxRequests: 0))
-            ->serve(new CallbackHandler(static fn() => new Response(200, [], 'ok')));
+            ->serve(new CallbackHandler(static fn() => new Response(200, '', [], \KaririCode\Http\Message\Stream::fromString('ok'))));
 
         self::assertCount(2, $fake->responses);
         self::assertSame(1, $this->hook->count(WorkerEvent::Started));

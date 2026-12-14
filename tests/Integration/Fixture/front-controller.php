@@ -9,23 +9,23 @@ use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Runtime;
 use KaririCode\Runtime\Tests\Fixture\CallbackHandler;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
-use Nyholm\Psr7\Response;
+use KaririCode\Http\Message\Response;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 
 require dirname(__DIR__, 3) . '/vendor/autoload.php';
 
 $handler = new CallbackHandler(static fn(ServerRequestInterface $request): ResponseInterface => match ($request->getUri()->getPath()) {
-    '/accepted' => new Response(202, ['Location' => '/jobs/1'], 'queued'),
-    '/cookies' => new Response(200, ['Set-Cookie' => ['a=1; Path=/', 'b=2; Path=/']], 'two cookies'),
+    '/accepted' => new Response(202, '', ['Location' => '/jobs/1'], \KaririCode\Http\Message\Stream::fromString('queued')),
+    '/cookies' => new Response(200, '', ['Set-Cookie' => ['a=1; Path=/', 'b=2; Path=/']], \KaririCode\Http\Message\Stream::fromString('two cookies')),
     '/stray' => (static function (): ResponseInterface {
         echo 'STRAY';
 
-        return new Response(201, ['X-Kind' => 'clean'], 'body');
+        return new Response(201, '', ['X-Kind' => 'clean'], \KaririCode\Http\Message\Stream::fromString('body'));
     })(),
-    '/large' => new Response(200, ['Content-Type' => 'application/octet-stream'], str_repeat('0123456789abcdef', 65536)),
+    '/large' => new Response(200, '', ['Content-Type' => 'application/octet-stream'], \KaririCode\Http\Message\Stream::fromString(str_repeat('0123456789abcdef', 65536))),
     '/boom' => throw new LogicException('connection to db.internal refused for user root (canary 7f3a9c)'),
-    default => new Response(200, [], 'hello'),
+    default => new Response(200, '', [], \KaririCode\Http\Message\Stream::fromString('hello')),
 });
 
 Runtime::boot(new WorkerConfig(DriverType::PhpFpm))->run($handler);

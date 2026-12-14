@@ -42,7 +42,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * loop after each response.
  *
  * Preconditions: FrankenPHP in worker mode (frankenphp_handle_request()
- * defined and FRANKENPHP_WORKER set), nyholm/psr7 and nyholm/psr7-server;
+ * defined and FRANKENPHP_WORKER set), kariricode/http;
  * serve() outside the SAPI fails with RT_9401.
  *
  * Thread-safety: one instance per worker thread, serving one request at a

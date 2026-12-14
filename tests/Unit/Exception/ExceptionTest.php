@@ -46,10 +46,10 @@ final class ExceptionTest extends TestCase
             'Environment variable "KARIRICODE_MAX_REQUESTS" is malformed: expected an integer',
         ];
         yield 'missingDependency' => [
-            static fn(): RuntimeException => ConfigurationException::missingDependency('nyholm/psr7', 'PSR-7 messages'),
+            static fn(): RuntimeException => ConfigurationException::missingDependency('kariricode/http', 'PSR-7 messages'),
             RtCode::MissingDependency,
             Configuration::class,
-            '"nyholm/psr7" is required for PSR-7 messages; install it with composer require nyholm/psr7',
+            '"kariricode/http" is required for PSR-7 messages; install it with composer require kariricode/http',
         ];
         yield 'invalidWorkerSetting' => [
             static fn(): RuntimeException => ConfigurationException::invalidWorkerSetting('workers', 'at least 1', 0),
@@ -111,7 +111,7 @@ final class ExceptionTest extends TestCase
     public function testFailuresThatRejectNoValueHaveNoSubject(): void
     {
         self::assertNull(ConfigurationException::driverUnavailable('roadrunner', 'RR_MODE=http')->subject);
-        self::assertNull(ConfigurationException::missingDependency('nyholm/psr7-server', 'server requests')->subject);
+        self::assertNull(ConfigurationException::missingDependency('kariricode/http-server', 'server requests')->subject);
     }
 
     public function testARestoreFailureKeepsTheServicesAndTheFirstCause(): void

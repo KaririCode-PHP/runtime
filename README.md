@@ -59,10 +59,10 @@ A persistent process brings two obligations this package handles for you:
 
 ```bash
 # FrankenPHP, Swoole or PHP-FPM
-composer require kariricode/runtime nyholm/psr7 nyholm/psr7-server
+composer require kariricode/runtime kariricode/http
 
 # RoadRunner
-composer require kariricode/runtime nyholm/psr7 spiral/roadrunner-http spiral/roadrunner-worker
+composer require kariricode/runtime kariricode/http spiral/roadrunner-http spiral/roadrunner-worker
 
 # Swoole also needs the extension (ext-openswoole 22+ works through its \Swoole namespace)
 pecl install swoole
@@ -264,7 +264,7 @@ src/
 ```
 application (PSR-15 handler)
         │
-kariricode/runtime ── PSR-7 / PSR-15 boundary (nyholm), PSR-3 logging, PSR-11 factory
+kariricode/runtime ── PSR-7 / PSR-15 boundary (kariricode/http), PSR-3 logging, PSR-11 factory
         │
 FrankenPHP · RoadRunner · Swoole · PHP-FPM
 ```
@@ -280,7 +280,7 @@ Every exception implements `KaririCode\Runtime\Exception\RuntimeException`, carr
 | RT_9400 | `ConfigurationException` | `KARIRICODE_RUNTIME_DRIVER` names no driver |
 | RT_9401 | `ConfigurationException` | driver requirements not met (SAPI marker, extension or package) |
 | RT_9402 | `ConfigurationException` | malformed runtime environment variable |
-| RT_9403 | `ConfigurationException` | nyholm/psr7 or nyholm/psr7-server missing |
+| RT_9403 | `ConfigurationException` | kariricode/http missing |
 | RT_9410 | `ConfigurationException` | worker setting out of range |
 | RT_9411 | `ConfigurationException` | malformed listen address |
 | RT_9420 | `ContainerEntryException` | a container entry `RuntimeFactory` reads has the wrong type |
