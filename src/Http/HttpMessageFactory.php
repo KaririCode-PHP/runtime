@@ -149,6 +149,7 @@ final class HttpMessageFactory
             + array_change_key_case($server, CASE_UPPER);
 
         $request = ServerRequest::fromServer($serverParams, Stream::fromString($body));
+        /** @var mixed $queryString */
         $queryString = $serverParams['QUERY_STRING'] ?? null;
 
         if (is_string($queryString) && $queryString !== '' && $request->getUri()->getQuery() === '') {
