@@ -183,10 +183,10 @@ final class Runtime
     private static function requirements(DriverType $type): string
     {
         return match ($type) {
-            DriverType::FrankenPhp => 'FrankenPHP worker mode (FRANKENPHP_WORKER) plus nyholm/psr7 and nyholm/psr7-server',
-            DriverType::RoadRunner => 'RR_MODE=http (set by RoadRunner) plus spiral/roadrunner-http and nyholm/psr7',
-            DriverType::Swoole => 'ext-swoole or ext-openswoole plus nyholm/psr7 and nyholm/psr7-server',
-            DriverType::PhpFpm => 'nyholm/psr7 and nyholm/psr7-server',
+            DriverType::FrankenPhp => 'FrankenPHP worker mode (FRANKENPHP_WORKER) plus kariricode/http',
+            DriverType::RoadRunner => 'RR_MODE=http (set by RoadRunner) plus spiral/roadrunner-http and kariricode/http',
+            DriverType::Swoole => 'ext-swoole or ext-openswoole plus kariricode/http',
+            DriverType::PhpFpm => 'kariricode/http',
         };
     }
 }

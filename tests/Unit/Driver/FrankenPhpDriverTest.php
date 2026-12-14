@@ -15,7 +15,7 @@ use KaririCode\Runtime\Tests\Fixture\FrankenPhpSimulator;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use LogicException;
-use Nyholm\Psr7\Response;
+use KaririCode\Http\Message\Response;
 use PHPUnit\Framework\TestCase;
 
 final class FrankenPhpDriverTest extends TestCase
@@ -39,7 +39,7 @@ final class FrankenPhpDriverTest extends TestCase
         FrankenPhpSimulator::reset(pendingRequests: 10);
         $this->driver->configure(new WorkerConfig(DriverType::FrankenPhp, maxRequests: 3));
 
-        $output = $this->serve(new CallbackHandler(static fn() => new Response(200, [], 'ok')));
+        $output = $this->serve(new CallbackHandler(static fn() => new Response(200, '', [], \KaririCode\Http\Message\Stream::fromString('ok'))));
 
         self::assertSame(3, FrankenPhpSimulator::$requestsDelivered);
         self::assertSame('okokok', $output);

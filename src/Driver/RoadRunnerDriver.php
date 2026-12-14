@@ -15,7 +15,7 @@ use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
 use KaririCode\Runtime\Sandbox\RequestSandbox;
 use KaririCode\Runtime\ValueObject\RuntimeResult;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
-use Nyholm\Psr7\Factory\Psr17Factory;
+use KaririCode\Http\Factory\HttpFactory;
 use Psr\Http\Server\RequestHandlerInterface;
 use Spiral\RoadRunner\Http\PSR7Worker;
 use Spiral\RoadRunner\Http\PSR7WorkerInterface;
@@ -44,7 +44,7 @@ use Throwable;
  * a malformed payload gets a 400 and the loop goes on, a handler failure a
  * generic 500, and recycling uses the stop handshake.
  *
- * Preconditions: RR_MODE=http, spiral/roadrunner-http and nyholm/psr7;
+ * Preconditions: RR_MODE=http, spiral/roadrunner-http and kariricode/http;
  * serve() outside RoadRunner fails with RT_9401. A worker may be injected
  * for tests.
  *
@@ -158,11 +158,11 @@ final class RoadRunnerDriver implements RuntimeDriver
         if (!self::isAvailable()) {
             throw ConfigurationException::driverUnavailable(
                 DriverType::RoadRunner->value,
-                'RR_MODE=http (set by RoadRunner) plus spiral/roadrunner-http and nyholm/psr7',
+                'RR_MODE=http (set by RoadRunner) plus spiral/roadrunner-http and kariricode/http',
             );
         }
 
-        $psr17 = new Psr17Factory();
+        $psr17 = new HttpFactory();
 
         return new PSR7Worker(Worker::create(), $psr17, $psr17, $psr17);
     }

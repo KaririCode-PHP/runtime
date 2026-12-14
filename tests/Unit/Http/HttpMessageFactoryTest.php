@@ -6,8 +6,8 @@ namespace KaririCode\Runtime\Tests\Unit\Http;
 
 use KaririCode\Runtime\Http\HttpMessageFactory;
 use KaririCode\Runtime\Tests\Fixture\SapiHeaders;
-use Nyholm\Psr7\Response;
-use Nyholm\Psr7\Stream;
+use KaririCode\Http\Message\Response;
+use KaririCode\Http\Message\Stream;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UploadedFileInterface;
@@ -19,6 +19,25 @@ final class HttpMessageFactoryTest extends TestCase
     protected function setUp(): void
     {
         $this->factory = new HttpMessageFactory();
+    }
+
+    public function testSwooleKeepsTheOriginalQueryAndSeparateParsedData(): void
+    {
+        $request = $this->factory->fromSwoole(
+            server: ['request_uri' => '/a?tag=x%20y', 'query_string' => 'ignored=1'],
+            headers: ['host' => 'example.org:8123', 'authorization' => 'Bearer demo'],
+            cookies: [],
+            query: ['tag' => 'x y'],
+            parsedBody: ['count' => 2],
+            files: [],
+            body: 'count=2',
+        );
+
+        self::assertSame('/a?tag=x%20y', $request->getRequestTarget());
+        self::assertSame('example.org:8123', $request->getHeaderLine('Host'));
+        self::assertSame('Bearer demo', $request->getHeaderLine('Authorization'));
+        self::assertSame(['tag' => 'x y'], $request->getQueryParams());
+        self::assertSame(['count' => 2], $request->getParsedBody());
     }
 
     public function testSwooleRequestGetsServerParamsInSuperglobalShape(): void
@@ -118,7 +137,7 @@ final class HttpMessageFactoryTest extends TestCase
 
         ob_start();
         $this->factory->fromGlobals();
-        $this->factory->emit(new Response(200, ['Content-Type' => 'text/plain'], $body));
+        $this->factory->emit(new Response(200, '', ['Content-Type' => 'text/plain'], Stream::fromString($body)));
         $output = (string) ob_get_clean();
 
         self::assertSame($body, $output);
@@ -131,7 +150,7 @@ final class HttpMessageFactoryTest extends TestCase
 
         ob_start();
         echo 'stray debug output';
-        $this->factory->emit(new Response(200, [], 'clean body'));
+        $this->factory->emit(new Response(200, '', [], Stream::fromString('clean body')));
 
         self::assertSame('clean body', (string) ob_get_clean());
     }
@@ -154,7 +173,7 @@ final class HttpMessageFactoryTest extends TestCase
         try {
             ob_start();
             $this->factory->fromGlobals();
-            $this->factory->emit(new Response(202, ['Location' => '/jobs/1', 'Set-Cookie' => ['a=1', 'b=2'], 'X-Trace' => 'abc'], 'queued'));
+            $this->factory->emit(new Response(202, '', ['Location' => '/jobs/1', 'Set-Cookie' => ['a=1', 'b=2'], 'X-Trace' => 'abc'], Stream::fromString('queued')));
             $output = (string) ob_get_clean();
         } finally {
             SapiHeaders::stop();
@@ -180,7 +199,7 @@ final class HttpMessageFactoryTest extends TestCase
         try {
             ob_start();
             $this->factory->fromGlobals();
-            $this->factory->emit(new Response(201, ['Location' => '/items/7'], 'created'));
+            $this->factory->emit(new Response(201, '', ['Location' => '/items/7'], Stream::fromString('created')));
             $output = (string) ob_get_clean();
         } finally {
             SapiHeaders::stop();
@@ -196,7 +215,7 @@ final class HttpMessageFactoryTest extends TestCase
         ob_start();
         $this->factory->fromGlobals();
         echo 'Notice: stray output from the application';
-        $this->factory->emit(new Response(200, [], 'body'));
+        $this->factory->emit(new Response(200, '', [], Stream::fromString('body')));
 
         self::assertSame('body', (string) ob_get_clean());
     }
@@ -223,12 +242,12 @@ final class HttpMessageFactoryTest extends TestCase
 
     public function testEmitRewindsASeekableBody(): void
     {
-        $body = Stream::create('from the start');
+        $body = Stream::fromString('from the start');
         $body->seek(0, SEEK_END);
 
         ob_start();
         $this->factory->fromGlobals();
-        $this->factory->emit(new Response(200, [], $body));
+        $this->factory->emit(new Response(200, '', [], $body));
 
         self::assertSame('from the start', (string) ob_get_clean());
     }
@@ -244,7 +263,7 @@ final class HttpMessageFactoryTest extends TestCase
 
         ob_start();
         $this->factory->fromGlobals();
-        $this->factory->emit(new Response(200, [], $body));
+        $this->factory->emit(new Response(200, '', [], $body));
 
         self::assertSame('rendered', (string) ob_get_clean());
     }
@@ -259,7 +278,7 @@ final class HttpMessageFactoryTest extends TestCase
 
         ob_start();
         $this->factory->fromGlobals();
-        $this->factory->emit(new Response(200, [], $body));
+        $this->factory->emit(new Response(200, '', [], $body));
 
         self::assertSame('', (string) ob_get_clean());
     }

@@ -14,7 +14,7 @@ use KaririCode\Runtime\Tests\Fixture\CallbackHandler;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
 use LogicException;
-use Nyholm\Psr7\Response;
+use KaririCode\Http\Message\Response;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
 
@@ -47,7 +47,7 @@ final class PhpFpmDriverTest extends TestCase
 
     public function testServesExactlyOneRequest(): void
     {
-        $handler = new CallbackHandler(static fn() => new Response(200, [], 'hello'));
+        $handler = new CallbackHandler(static fn() => new Response(200, '', [], \KaririCode\Http\Message\Stream::fromString('hello')));
 
         ob_start();
         $this->driver->serve($handler);

@@ -5,21 +5,23 @@ declare(strict_types=1);
 namespace KaririCode\Runtime\Http;
 
 use KaririCode\Runtime\Exception\ConfigurationException;
-use Nyholm\Psr7\Factory\Psr17Factory;
-use Nyholm\Psr7Server\ServerRequestCreator;
+use KaririCode\Http\Factory\HttpFactory;
+use KaririCode\Http\Message\ServerRequest;
+use KaririCode\Http\Message\Stream;
+use KaririCode\Http\Message\UploadedFile;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
 
 // ── HttpMessageFactory ───────────────────────────────────────────────
-// PSR-7 boundary of the runtime, built on nyholm/psr7 (+ psr7-server):
+// PSR-7 boundary of the runtime, built on kariricode/http:
 //
 //   fromGlobals()   superglobals → ServerRequest   (FrankenPHP, FPM)
 //   fromSwoole()    Swoole arrays → ServerRequest  (Swoole)
 //   emit()          Response → SAPI (header()/echo)
 //   *Response()     generic 400/500 bodies shared by every driver
 //
-// Request conversion delegates to ServerRequestCreator::fromArrays(),
+// Upload conversion delegates to UploadedFile::treeFromGlobals(),
 // which already normalises both $_FILES layouts and turns failed
 // uploads into UploadedFile objects carrying their error code.
 //
@@ -39,12 +41,9 @@ use Psr\Http\Message\StreamInterface;
  * superglobals or from Swoole's arrays, emits responses through the SAPI,
  * and holds the fixed 400 and 500 responses every driver shares.
  *
- * Preconditions: nyholm/psr7 for responses (RT_9403 otherwise) and
- * nyholm/psr7-server for requests; emit() runs before any other output of
- * the request.
+ * Preconditions: kariricode/http is installed and emit() runs before output.
  *
- * Thread-safety: one instance per worker; the request creator is built on
- * first use and reused.
+ * Thread-safety: one instance per worker.
  *
  * Side effects: fromGlobals() opens an output buffer that emit() discards,
  * so stray output cannot corrupt the status or the headers; emit() calls
@@ -58,7 +57,7 @@ use Psr\Http\Message\StreamInterface;
  * References: SPEC-001 §9; CWE-209 (no details in error responses).
  * ARFA 1.3 P4: one HTTP boundary.
  *
- * @see https://github.com/Nyholm/psr7-server
+ * @see https://github.com/KaririCode-PHP/http
  *
  * @api
  */
@@ -66,9 +65,7 @@ final class HttpMessageFactory
 {
     private const int CHUNK_BYTES = 8192;
 
-    private readonly Psr17Factory $psr17;
-
-    private ?ServerRequestCreator $requestCreator = null;
+    private readonly HttpFactory $psr17;
 
     /**
      * Output-buffer level at the start of the current request. Buffers
@@ -78,28 +75,28 @@ final class HttpMessageFactory
     private int $bufferBaseline;
 
     /**
-     * @throws ConfigurationException RT_9403 when nyholm/psr7 is not installed
+     * @throws ConfigurationException RT_9403 when kariricode/http is not installed
      */
     public function __construct()
     {
         if (!self::isAvailable()) {
-            throw ConfigurationException::missingDependency('nyholm/psr7', 'PSR-7 messages');
+            throw ConfigurationException::missingDependency('kariricode/http', 'PSR-7 messages');
         }
 
-        $this->psr17 = new Psr17Factory();
+        $this->psr17 = new HttpFactory();
         $this->bufferBaseline = ob_get_level();
     }
 
     /** PSR-7/PSR-17 messages (enough for the RoadRunner driver). */
     public static function isAvailable(): bool
     {
-        return class_exists(Psr17Factory::class);
+        return class_exists(HttpFactory::class);
     }
 
     /** Server-request creation from superglobals or arrays. */
     public static function canCreateServerRequests(): bool
     {
-        return self::isAvailable() && class_exists(ServerRequestCreator::class);
+        return self::isAvailable() && class_exists(ServerRequest::class);
     }
 
     // ── Requests ─────────────────────────────────────────────────────────
@@ -119,7 +116,7 @@ final class HttpMessageFactory
         $this->bufferBaseline = ob_get_level();
         ob_start();
 
-        return $this->requestCreator()->fromGlobals();
+        return ServerRequest::fromGlobals();
     }
 
     /**
@@ -151,15 +148,18 @@ final class HttpMessageFactory
         $serverParams = array_combine(array_map(self::serverKey(...), array_keys($headers)), $headers)
             + array_change_key_case($server, CASE_UPPER);
 
-        return $this->requestCreator()->fromArrays(
-            $serverParams,
-            $headers,
-            $cookies,
-            $query,
-            $parsedBody,
-            $files,
-            $body,
-        );
+        $request = ServerRequest::fromServer($serverParams, Stream::fromString($body));
+        /** @var mixed $queryString */
+        $queryString = $serverParams['QUERY_STRING'] ?? null;
+
+        if (is_string($queryString) && $queryString !== '' && $request->getUri()->getQuery() === '') {
+            $request = $request->withUri($request->getUri()->withQuery($queryString), true);
+        }
+
+        return $request->withCookieParams($cookies)
+            ->withQueryParams($query)
+            ->withParsedBody($parsedBody)
+            ->withUploadedFiles(UploadedFile::treeFromGlobals($files));
     }
 
     /** "content-type" → CONTENT_TYPE, "x-forwarded-for" → HTTP_X_FORWARDED_FOR. */
@@ -223,20 +223,6 @@ final class HttpMessageFactory
     }
 
     // ── Internals ────────────────────────────────────────────────────────
-
-    private function requestCreator(): ServerRequestCreator
-    {
-        if (!class_exists(ServerRequestCreator::class)) {
-            throw ConfigurationException::missingDependency('nyholm/psr7-server', 'building server requests');
-        }
-
-        return $this->requestCreator ??= new ServerRequestCreator(
-            $this->psr17,
-            $this->psr17,
-            $this->psr17,
-            $this->psr17,
-        );
-    }
 
     private function jsonError(int $status, string $message): ResponseInterface
     {

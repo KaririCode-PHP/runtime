@@ -29,16 +29,14 @@
         "psr/log": "^3.0"
     },
     "require-dev": {
-        "nyholm/psr7": "^1.8.2",
-        "nyholm/psr7-server": "^1.1",
+        "kariricode/http": "^4.2",
         "psr/http-factory": "^1.1",
         "spiral/roadrunner-http": "^3.5",
         "spiral/roadrunner-worker": "^3.6.1",
         "swoole/ide-helper": "^6.0"
     },
     "suggest": {
-        "nyholm/psr7": "Required by every driver (PSR-7/PSR-17 implementation)",
-        "nyholm/psr7-server": "Required by the FrankenPHP, Swoole and PHP-FPM drivers (ServerRequestCreator)",
+        "kariricode/http": "Required by every driver (PSR-7/PSR-17 implementation)",
         "spiral/roadrunner-http": "Required by the RoadRunner driver (PSR-7 worker)",
         "spiral/roadrunner-worker": "Required by the RoadRunner driver (worker relay)",
         "ext-swoole": "Required by the Swoole driver (ext-openswoole 22+ also works through its \\Swoole namespace)"

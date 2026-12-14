@@ -499,7 +499,7 @@ final class ArfaConformanceTest extends TestCase
     /**
      * printf-family values are variadic and have no names. Vendor APIs stay
      * positional (E-043): Swoole's server, whose parameter names differ in
-     * OpenSwoole, spiral's PSR7Worker and nyholm's ServerRequestCreator.
+     * OpenSwoole, and spiral's PSR7Worker.
      */
     private static function isExemptFromNamedArguments(Node\Expr\CallLike $call): bool
     {
@@ -508,12 +508,10 @@ final class ArfaConformanceTest extends TestCase
         }
 
         if ($call instanceof Node\Expr\New_) {
-            return $call->class instanceof Node\Name && in_array(needle: $call->class->toString(), haystack: ['Server', 'PSR7Worker', 'ServerRequestCreator'], strict: true);
+            return $call->class instanceof Node\Name && in_array(needle: $call->class->toString(), haystack: ['Server', 'PSR7Worker'], strict: true);
         }
 
-        return $call instanceof Node\Expr\MethodCall
-            && $call->name instanceof Node\Identifier
-            && $call->name->toString() === 'fromArrays';
+        return false;
     }
 
     /** @return list<string> */

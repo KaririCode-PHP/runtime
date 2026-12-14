@@ -45,8 +45,7 @@ use Swoole\Http\Server;
  * each worker process serves one request at a time and the process-wide
  * RequestSandbox stays sound.
  *
- * Preconditions: ext-swoole or ext-openswoole, nyholm/psr7 and
- * nyholm/psr7-server; selected explicitly, never detected; the listen
+ * Preconditions: ext-swoole or ext-openswoole, kariricode/http; selected explicitly, never detected; the listen
  * address, worker count, max_request and HTTP/2 come from WorkerConfig.
  *
  * Thread-safety: one instance per server; per-worker state is reset on

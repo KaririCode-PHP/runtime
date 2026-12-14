@@ -30,7 +30,7 @@ use Psr\Http\Server\RequestHandlerInterface;
  * mod_php, FrankenPHP classic mode) through the same RequestCycle as the
  * persistent drivers.
  *
- * Preconditions: nyholm/psr7 and nyholm/psr7-server; process limits belong
+ * Preconditions: kariricode/http; process limits belong
  * to php-fpm (pm.max_children, pm.max_requests), so configure() keeps
  * nothing.
  *

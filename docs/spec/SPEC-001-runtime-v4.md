@@ -86,7 +86,7 @@ Worker count for other runtimes is configured in the server: Caddyfile `worker {
 | RT_9400 | `ConfigurationException::unknownDriver` | `DriverType::fromEnvironment()` | no (boot) |
 | RT_9401 | `ConfigurationException::driverUnavailable` | `Runtime::boot()`, `DriverType::autoDetect()` (non-HTTP `RR_MODE`), drivers used outside their SAPI | no (boot) |
 | RT_9402 | `ConfigurationException::invalidEnvironmentValue` | `Environment::integer()` / `boolean()` | no (boot) |
-| RT_9403 | `ConfigurationException::missingDependency` | `HttpMessageFactory` without nyholm/psr7 or psr7-server | no (boot) |
+| RT_9403 | `ConfigurationException::missingDependency` | `HttpMessageFactory` without kariricode/http | no (boot) |
 | RT_9410 | `ConfigurationException::invalidWorkerSetting` | `WorkerConfig` constructor | no (boot) |
 | RT_9411 | `ConfigurationException::invalidListenAddress` | `ListenAddress::fromString()` | no (boot) |
 | RT_9420 | `ContainerEntryException::unexpectedType` | `RuntimeFactory` | no (boot) |
@@ -111,7 +111,7 @@ PSR-3 records: `error` (handler failure without an error handler, hook failure, 
 
 ## 9. HTTP Boundary
 
-**Requests.** FrankenPHP and PHP-FPM use `ServerRequestCreator::fromGlobals()`. Swoole arrays are reshaped into `$_SERVER` conventions (uppercase keys, `HTTP_*` headers, `CONTENT_TYPE`/`CONTENT_LENGTH`) and passed to `fromArrays()`, which sets the protocol version and normalises both `$_FILES` layouts; failed uploads become `UploadedFile` objects carrying their error code.
+**Requests.** FrankenPHP and PHP-FPM use `ServerRequest::fromGlobals()`. Swoole arrays are reshaped into `$_SERVER` conventions (uppercase keys, `HTTP_*` headers, `CONTENT_TYPE`/`CONTENT_LENGTH`) and passed to `ServerRequest::fromServer()` for the protocol version. `UploadedFile::treeFromGlobals()` normalises both `$_FILES` layouts; failed uploads become `UploadedFile` objects carrying their error code.
 
 **SAPI emission** (FrankenPHP, PHP-FPM), after laminas-httphandlerrunner:
 
@@ -280,11 +280,11 @@ The last column is the QD-V433 record; CI confirms it on PHP 8.4 and, with the l
 | E33 | HIGH | `202 Accepted` + `Location` became `302 Found` (measured) | status on every `header()`, set last |
 | E34 | HIGH | stray output lost status/headers with `output_buffering=0` (measured) | request buffer opened by `fromGlobals()` |
 | E35 | HIGH | whole body cast to string; no `headers_sent()` guard | 8 KiB streaming; guard |
-| E36 | HIGH | Swoole: lowercase server params, no protocol version, failed upload → 500, nested uploads dropped | `fromSwoole()` via nyholm `fromArrays()` |
+| E36 | HIGH | Swoole: lowercase server params, no protocol version, failed upload → 500, nested uploads dropped | `fromSwoole()` via kariricode/http |
 | E37 | HIGH | Swoole `Started` emitted in the master; metrics clock inherited from it | per-worker state on `workerStart` |
 | E38 | HIGH | PHP-FPM reported 1 handled request before serving (hidden by a skipped test) | shared `RequestCycle` |
 | E39 | HIGH | mean duration divided by successes; failures ignored by `maxRequests` | every served request counts |
-| E40 | HIGH | driver built before `isAvailable()`; FPM availability ignored nyholm; silent fallback | check first, no fallback |
+| E40 | HIGH | driver built before `isAvailable()`; FPM availability ignored kariricode/http; silent fallback | check first, no fallback |
 | E41 | HIGH | `after()` stopped at the first failing restore | restore all, then RT_9430 |
 | E42 | HIGH | IPv6 listen kept brackets and opened an IPv4 socket | `ListenAddress`, `SWOOLE_SOCK_TCP6` |
 | E43 | HIGH | `extra.arfa.level = 3` (ARFA 1.3 defines 1 and 2) | level 1 |
@@ -329,7 +329,7 @@ Refuted during review: OpenSwoole incompatibility — v22 keeps the `\Swoole` na
 - KaririCode Specification ADR-001 (protocol-agnostic error model), decision 6 — https://github.com/KaririCode-PHP/specification/blob/main/adr/ADR-001-protocol-agnostic-error-model.md
 - utopia-php/http PR #258 — https://github.com/utopia-php/http/pull/258
 - PHP `header()` — https://www.php.net/manual/en/function.header.php
-- nyholm/psr7-server — https://github.com/Nyholm/psr7-server
+- kariricode/http — https://github.com/KaririCode-PHP/http
 - laminas-httphandlerrunner — https://github.com/laminas/laminas-httphandlerrunner
 - PSR-3, PSR-7, PSR-11, PSR-15 — https://www.php-fig.org/psr/
 - CWE-209 — https://cwe.mitre.org/data/definitions/209.html
