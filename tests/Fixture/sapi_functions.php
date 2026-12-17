@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Runtime\Http;
+namespace KaririCode\Runtime\Core\Http;
 
 use KaririCode\Runtime\Tests\Fixture\SapiHeaders;
 
 // ── SAPI seams for HttpMessageFactory ────────────────────────────────
-// Unqualified calls inside KaririCode\Runtime\Http resolve to these
+// Unqualified calls inside KaririCode\Runtime\Core\Http resolve to these
 // functions before the global ones, so a test can see the headers the
 // CLI SAPI would otherwise drop (laminas-httphandlerrunner tests its
 // SapiEmitter the same way). Loaded by tests/bootstrap.php.

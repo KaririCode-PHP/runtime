@@ -53,7 +53,7 @@ final class ArfaConformanceTest extends TestCase
     private const array EXCEPTIONS = ['ConfigurationException', 'ContainerEntryException', 'SandboxException'];
 
     /** Where PSR-7 and PSR-15 types may appear: the transport side of ARFA 1.3 P4. */
-    private const string HTTP_SIDE = '#^(Driver/|Http/|Contract/RuntimeDriver\.php\z|Runtime\.php\z)#';
+    private const string HTTP_SIDE = '#^(Core/Driver/|Core/Http/|Contract/RuntimeDriver\.php\z|Runtime\.php\z)#';
 
     private const array ADR_SECTIONS = [
         '## Status',
@@ -127,7 +127,7 @@ final class ArfaConformanceTest extends TestCase
     public function valueObjectsSnapshotsAndConfigurationAreFinalReadonly(): void
     {
         foreach (self::sourceFiles() as $relative => $code) {
-            if (preg_match('#^(ValueObject/|Configuration/|Sandbox/SandboxSnapshot\.php\z)#', $relative) !== 1) {
+            if (preg_match('#^(ValueObject/|Configuration/|Core/Sandbox/SandboxSnapshot\.php\z)#', $relative) !== 1) {
                 continue;
             }
 

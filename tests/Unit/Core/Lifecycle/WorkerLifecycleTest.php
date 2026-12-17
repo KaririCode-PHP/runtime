@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Runtime\Tests\Unit\Lifecycle;
+namespace KaririCode\Runtime\Tests\Unit\Core\Lifecycle;
 
 use KaririCode\Runtime\Contract\WorkerLifecycleHook;
 use KaririCode\Runtime\Enum\RecycleReason;
 use KaririCode\Runtime\Enum\WorkerEvent;
-use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
+use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
 use KaririCode\Runtime\Tests\Fixture\RecordingErrorHandler;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;

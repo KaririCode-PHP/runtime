@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Runtime\Lifecycle;
+namespace KaririCode\Runtime\Core\Lifecycle;
 
 use Closure;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Enum\WorkerEvent;
-use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\ValueObject\RuntimeResult;
 use Throwable;
 

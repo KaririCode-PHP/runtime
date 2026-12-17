@@ -6,8 +6,8 @@ namespace KaririCode\Runtime\Tests\Fixture;
 
 use KaririCode\Runtime\Contract\RuntimeDriver;
 use KaririCode\Runtime\Enum\DriverType;
-use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
-use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\ValueObject\RuntimeResult;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use Psr\Http\Server\RequestHandlerInterface;

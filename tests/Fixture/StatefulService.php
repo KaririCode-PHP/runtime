@@ -5,7 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Runtime\Tests\Fixture;
 
 use KaririCode\Runtime\Contract\Sandboxable;
-use KaririCode\Runtime\Sandbox\SandboxSnapshot;
+use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
 use RuntimeException;
 
 final class StatefulService implements Sandboxable

@@ -2,23 +2,23 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Runtime\Tests\Unit\Driver;
+namespace KaririCode\Runtime\Tests\Unit\Core\Driver;
 
-use KaririCode\Runtime\Driver\RoadRunnerDriver;
+use KaririCode\Runtime\Core\Driver\RoadRunnerDriver;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Enum\WorkerEvent;
 use KaririCode\Runtime\Exception\ConfigurationException;
-use KaririCode\Runtime\Http\HttpMessageFactory;
-use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
-use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Core\Http\HttpMessageFactory;
+use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\CallbackHandler;
 use KaririCode\Runtime\Tests\Fixture\FakePsr7Worker;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use LogicException;
-use KaririCode\Http\Message\Response;
-use KaririCode\Http\Message\ServerRequest;
+use KaririCode\Http\Core\Message\Response;
+use KaririCode\Http\Core\Message\ServerRequest;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
 use Spiral\RoadRunner\WorkerInterface;
@@ -41,7 +41,7 @@ final class RoadRunnerDriverTest extends TestCase
         $fake = new FakePsr7Worker([new ServerRequest('GET', '/a'), new ServerRequest('GET', '/b'), null], self::createStub(WorkerInterface::class));
 
         $this->driver($fake, new WorkerConfig(DriverType::RoadRunner, maxRequests: 0))
-            ->serve(new CallbackHandler(static fn() => new Response(200, '', [], \KaririCode\Http\Message\Stream::fromString('ok'))));
+            ->serve(new CallbackHandler(static fn() => new Response(200, '', [], \KaririCode\Http\Core\Message\Stream::fromString('ok'))));
 
         self::assertCount(2, $fake->responses);
         self::assertSame(1, $this->hook->count(WorkerEvent::Started));

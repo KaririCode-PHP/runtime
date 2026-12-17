@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Runtime\Tests\Unit\Sandbox;
+namespace KaririCode\Runtime\Tests\Unit\Core\Sandbox;
 
 use KaririCode\Runtime\Contract\Sandboxable;
 use KaririCode\Runtime\Exception\SandboxException;
-use KaririCode\Runtime\Sandbox\RequestSandbox;
-use KaririCode\Runtime\Sandbox\SandboxSnapshot;
+use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
 use KaririCode\Runtime\Tests\Fixture\StatefulService;
 use LogicException;
 use PHPUnit\Framework\TestCase;

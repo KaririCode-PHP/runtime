@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Runtime\Tests\Unit\Driver;
+namespace KaririCode\Runtime\Tests\Unit\Core\Driver;
 
-use KaririCode\Runtime\Driver\FrankenPhpDriver;
+use KaririCode\Runtime\Core\Driver\FrankenPhpDriver;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Enum\WorkerEvent;
-use KaririCode\Runtime\Http\HttpMessageFactory;
-use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
-use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Core\Http\HttpMessageFactory;
+use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\CallbackHandler;
 use KaririCode\Runtime\Tests\Fixture\FrankenPhpSimulator;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use LogicException;
-use KaririCode\Http\Message\Response;
+use KaririCode\Http\Core\Message\Response;
 use PHPUnit\Framework\TestCase;
 
 final class FrankenPhpDriverTest extends TestCase
@@ -39,7 +39,7 @@ final class FrankenPhpDriverTest extends TestCase
         FrankenPhpSimulator::reset(pendingRequests: 10);
         $this->driver->configure(new WorkerConfig(DriverType::FrankenPhp, maxRequests: 3));
 
-        $output = $this->serve(new CallbackHandler(static fn() => new Response(200, '', [], \KaririCode\Http\Message\Stream::fromString('ok'))));
+        $output = $this->serve(new CallbackHandler(static fn() => new Response(200, '', [], \KaririCode\Http\Core\Message\Stream::fromString('ok'))));
 
         self::assertSame(3, FrankenPhpSimulator::$requestsDelivered);
         self::assertSame('okokok', $output);

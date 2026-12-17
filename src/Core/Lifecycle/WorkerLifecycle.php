@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Runtime\Lifecycle;
+namespace KaririCode\Runtime\Core\Lifecycle;
 
 use KaririCode\Contract\ErrorHandling\ErrorHandler;
 use KaririCode\Runtime\Contract\WorkerLifecycleHook;

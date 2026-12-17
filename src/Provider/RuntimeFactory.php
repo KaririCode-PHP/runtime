@@ -7,7 +7,7 @@ namespace KaririCode\Runtime\Provider;
 use KaririCode\Contract\ErrorHandling\ErrorHandler;
 use KaririCode\Runtime\Exception\ContainerEntryException;
 use KaririCode\Runtime\Runtime;
-use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use Psr\Container\ContainerInterface;
 use Psr\Log\LoggerInterface;

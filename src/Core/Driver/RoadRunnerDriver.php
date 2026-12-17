@@ -2,20 +2,20 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Runtime\Driver;
+namespace KaririCode\Runtime\Core\Driver;
 
 use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Contract\RuntimeDriver;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Enum\WorkerEvent;
 use KaririCode\Runtime\Exception\ConfigurationException;
-use KaririCode\Runtime\Http\HttpMessageFactory;
-use KaririCode\Runtime\Lifecycle\RequestCycle;
-use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
-use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Core\Http\HttpMessageFactory;
+use KaririCode\Runtime\Core\Lifecycle\RequestCycle;
+use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\ValueObject\RuntimeResult;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
-use KaririCode\Http\Factory\HttpFactory;
+use KaririCode\Http\Core\Factory\HttpFactory;
 use Psr\Http\Server\RequestHandlerInterface;
 use Spiral\RoadRunner\Http\PSR7Worker;
 use Spiral\RoadRunner\Http\PSR7WorkerInterface;
@@ -164,6 +164,6 @@ final class RoadRunnerDriver implements RuntimeDriver
 
         $psr17 = new HttpFactory();
 
-        return new PSR7Worker(Worker::create(), $psr17, $psr17, $psr17);
+        return new PSR7Worker(worker: Worker::create(), requestFactory: $psr17, streamFactory: $psr17, uploadsFactory: $psr17);
     }
 }

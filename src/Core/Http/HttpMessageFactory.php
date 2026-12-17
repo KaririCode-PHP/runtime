@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Runtime\Http;
+namespace KaririCode\Runtime\Core\Http;
 
 use KaririCode\Runtime\Exception\ConfigurationException;
-use KaririCode\Http\Factory\HttpFactory;
-use KaririCode\Http\Message\ServerRequest;
-use KaririCode\Http\Message\Stream;
-use KaririCode\Http\Message\UploadedFile;
+use KaririCode\Http\Core\Factory\HttpFactory;
+use KaririCode\Http\Core\Message\ServerRequest;
+use KaririCode\Http\Core\Message\Stream;
+use KaririCode\Http\Core\Message\UploadedFile;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;

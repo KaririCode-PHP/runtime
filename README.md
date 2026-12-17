@@ -106,7 +106,7 @@ There is no silent fallback: a detected or explicit driver whose requirements ar
 
 ```php
 use KaririCode\Runtime\Contract\Sandboxable;
-use KaririCode\Runtime\Sandbox\SandboxSnapshot;
+use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
 
 final class TenantContext implements Sandboxable
 {
@@ -249,13 +249,14 @@ src/
 ├── Runtime.php            composition root: boot, run, metrics
 ├── Configuration/         Environment (strict env parsing)
 ├── Contract/              RuntimeDriver, Sandboxable, WorkerLifecycleHook
-├── Driver/                FrankenPhp, RoadRunner, Swoole, PhpFpm (transport only)
+├── Core/
+│   ├── Driver/            FrankenPhp, RoadRunner, Swoole, PhpFpm (transport only)
+│   ├── Http/              HttpMessageFactory (PSR-7 conversion, SAPI emitter)
+│   ├── Lifecycle/         RequestCycle (shared request bracket), WorkerLifecycle
+│   └── Sandbox/           RequestSandbox, SandboxSnapshot
 ├── Enum/                  DriverType, WorkerEvent, RecycleReason
 ├── Exception/             RtCode, RuntimeException (marker), Configuration-, ContainerEntry-, SandboxException
-├── Http/                  HttpMessageFactory (PSR-7 conversion, SAPI emitter)
-├── Lifecycle/             RequestCycle (shared request bracket), WorkerLifecycle
 ├── Provider/              RuntimeFactory (PSR-11), RuntimeServiceProvider
-├── Sandbox/               RequestSandbox, SandboxSnapshot
 └── ValueObject/           WorkerConfig, ListenAddress, RuntimeResult
 ```
 
@@ -302,7 +303,7 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 27 public types tagged `@api` are covered: within 4.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 27 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
