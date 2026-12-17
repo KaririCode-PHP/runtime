@@ -27,6 +27,8 @@ names and their code, and only their namespaces change.
   in `src/` names them (§30): 1 call.
 - The tests run against kariricode/http ^5.0, which moved its folders
   the same way.
+- The lock moves to kariricode/contract 2.16.1, kariricode/exception
+  2.1.12, kariricode/http 5.0.0 and kariricode/router 5.0.0.
 
 ### Added
 
