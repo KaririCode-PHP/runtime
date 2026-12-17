@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Runtime\Sandbox;
+namespace KaririCode\Runtime\Core\Sandbox;
 
 use KaririCode\Runtime\Contract\Sandboxable;
 use KaririCode\Runtime\Exception\SandboxException;

@@ -8,7 +8,7 @@ use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Contract\ErrorHandling\ErrorHandler;
 use KaririCode\Runtime\Exception\ContainerEntryException;
 use KaririCode\Runtime\Provider\RuntimeFactory;
-use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\InMemoryContainer;
 use KaririCode\Runtime\Tests\Fixture\RecordingErrorHandler;
 use KaririCode\Runtime\ValueObject\WorkerConfig;

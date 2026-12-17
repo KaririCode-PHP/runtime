@@ -14,9 +14,8 @@ vulnerabilities. The fix timeline is agreed per report.
 
 | Version | Status |
 |---|---|
-| 4.1.x | Supported |
-| 4.0.5 | Not supported: fixes ship in 4.1.x, which breaks nothing (§32.3); update within `^4.0` |
-| < 4.0.5 | Not supported: never installable (SPEC-001 E44) |
+| 5.x | Supported |
+| < 5.0 | Not supported |
 
 ## Threat Model
 

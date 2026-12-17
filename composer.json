@@ -29,7 +29,7 @@
         "psr/log": "^3.0"
     },
     "require-dev": {
-        "kariricode/http": "^4.2",
+        "kariricode/http": "^5.0",
         "psr/http-factory": "^1.1",
         "spiral/roadrunner-http": "^3.6.1",
         "spiral/roadrunner-worker": "^3.6.1",
@@ -101,7 +101,7 @@
             "error-code-range": "RT 9400–9499"
         },
         "branch-alias": {
-            "dev-main": "4.x-dev"
+            "dev-main": "5.x-dev"
         }
     },
     "support": {

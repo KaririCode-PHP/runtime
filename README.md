@@ -106,7 +106,7 @@ There is no silent fallback: a detected or explicit driver whose requirements ar
 
 ```php
 use KaririCode\Runtime\Contract\Sandboxable;
-use KaririCode\Runtime\Sandbox\SandboxSnapshot;
+use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
 
 final class TenantContext implements Sandboxable
 {
@@ -155,10 +155,10 @@ A handler exception is logged at `error` with the Throwable under the PSR-3 `exc
 Without an error handler, a failed request is logged through PSR-3 and answered with the generic 500, and PHP's own handlers stay in place. Give the worker the process-level net of [KaririCode Specification ADR-001](https://github.com/KaririCode-PHP/specification/blob/main/adr/ADR-001-protocol-agnostic-error-model.md) (decision 6), any implementation of kariricode/contract's `ErrorHandling\ErrorHandler` such as [kariricode/error-handling](https://github.com/KaririCode-PHP/error-handling) 1.1 or later, and `run()` installs it before serving: a PHP warning becomes an `ErrorException` the request bracket answers, a fatal error is the net's to report and answer, and each failed request is reported once, through the net, under its correlation ID ([ADR-009](docs/adr/ADR-009-the-error-handler.md)).
 
 ```php
-// illustrative — needs kariricode/error-handling ^1.1, a PSR-3 logger and your kernel
+// illustrative — needs kariricode/error-handling ^2.0, a PSR-3 logger and your kernel
+use KaririCode\ErrorHandling\Core\Reporter\LoggerReporter;
 use KaririCode\ErrorHandling\ErrorHandler;
 use KaririCode\ErrorHandling\Incident;
-use KaririCode\ErrorHandling\Reporter\LoggerReporter;
 use KaririCode\Runtime\Runtime;
 
 $errors = new ErrorHandler(
@@ -249,13 +249,14 @@ src/
 ├── Runtime.php            composition root: boot, run, metrics
 ├── Configuration/         Environment (strict env parsing)
 ├── Contract/              RuntimeDriver, Sandboxable, WorkerLifecycleHook
-├── Driver/                FrankenPhp, RoadRunner, Swoole, PhpFpm (transport only)
+├── Core/
+│   ├── Driver/            FrankenPhp, RoadRunner, Swoole, PhpFpm (transport only)
+│   ├── Http/              HttpMessageFactory (PSR-7 conversion, SAPI emitter)
+│   ├── Lifecycle/         RequestCycle (shared request bracket), WorkerLifecycle
+│   └── Sandbox/           RequestSandbox, SandboxSnapshot
 ├── Enum/                  DriverType, WorkerEvent, RecycleReason
 ├── Exception/             RtCode, RuntimeException (marker), Configuration-, ContainerEntry-, SandboxException
-├── Http/                  HttpMessageFactory (PSR-7 conversion, SAPI emitter)
-├── Lifecycle/             RequestCycle (shared request bracket), WorkerLifecycle
 ├── Provider/              RuntimeFactory (PSR-11), RuntimeServiceProvider
-├── Sandbox/               RequestSandbox, SandboxSnapshot
 └── ValueObject/           WorkerConfig, ListenAddress, RuntimeResult
 ```
 
@@ -302,7 +303,7 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 27 public types tagged `@api` are covered: within 4.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 27 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 

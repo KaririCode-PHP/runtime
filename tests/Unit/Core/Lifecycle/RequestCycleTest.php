@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Runtime\Tests\Unit\Lifecycle;
+namespace KaririCode\Runtime\Tests\Unit\Core\Lifecycle;
 
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Enum\WorkerEvent;
 use KaririCode\Runtime\Exception\SandboxException;
-use KaririCode\Runtime\Lifecycle\RequestCycle;
-use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
-use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Core\Lifecycle\RequestCycle;
+use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
 use KaririCode\Runtime\Tests\Fixture\StatefulService;

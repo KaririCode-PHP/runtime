@@ -7,7 +7,7 @@ namespace KaririCode\Runtime\Tests\Unit\Provider;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Provider\RuntimeServiceProvider;
 use KaririCode\Runtime\Runtime;
-use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\InMemoryContainer;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use PHPUnit\Framework\TestCase;

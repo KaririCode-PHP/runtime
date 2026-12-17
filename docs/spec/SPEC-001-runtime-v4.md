@@ -219,13 +219,13 @@ The last column is the QD-V433 record; CI confirms it on PHP 8.4 and, with the l
 |---|---:|---|
 | `src/Configuration` | 1 | Environment |
 | `src/Contract` | 3 | RuntimeDriver, Sandboxable, WorkerLifecycleHook |
-| `src/Driver` | 4 | FrankenPhpDriver, PhpFpmDriver, RoadRunnerDriver, SwooleDriver |
+| `src/Core/Driver` | 4 | FrankenPhpDriver, PhpFpmDriver, RoadRunnerDriver, SwooleDriver |
 | `src/Enum` | 3 | DriverType, RecycleReason, WorkerEvent |
 | `src/Exception` | 5 | RtCode, RuntimeException (marker), ConfigurationException, ContainerEntryException, SandboxException |
-| `src/Http` | 1 | HttpMessageFactory |
-| `src/Lifecycle` | 2 | RequestCycle, WorkerLifecycle |
+| `src/Core/Http` | 1 | HttpMessageFactory |
+| `src/Core/Lifecycle` | 2 | RequestCycle, WorkerLifecycle |
 | `src/Provider` | 2 | RuntimeFactory, RuntimeServiceProvider |
-| `src/Sandbox` | 2 | RequestSandbox, SandboxSnapshot |
+| `src/Core/Sandbox` | 2 | RequestSandbox, SandboxSnapshot |
 | `src/ValueObject` | 3 | ListenAddress, RuntimeResult, WorkerConfig |
 | `src` | 1 | Runtime |
 | **src total** | **27** | 2,741 lines |

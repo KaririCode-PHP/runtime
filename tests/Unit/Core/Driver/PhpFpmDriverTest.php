@@ -2,19 +2,19 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Runtime\Tests\Unit\Driver;
+namespace KaririCode\Runtime\Tests\Unit\Core\Driver;
 
-use KaririCode\Runtime\Driver\PhpFpmDriver;
+use KaririCode\Runtime\Core\Driver\PhpFpmDriver;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Enum\WorkerEvent;
-use KaririCode\Runtime\Http\HttpMessageFactory;
-use KaririCode\Runtime\Lifecycle\WorkerLifecycle;
-use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Core\Http\HttpMessageFactory;
+use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\CallbackHandler;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
 use LogicException;
-use KaririCode\Http\Message\Response;
+use KaririCode\Http\Core\Message\Response;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
 
@@ -47,7 +47,7 @@ final class PhpFpmDriverTest extends TestCase
 
     public function testServesExactlyOneRequest(): void
     {
-        $handler = new CallbackHandler(static fn() => new Response(200, '', [], \KaririCode\Http\Message\Stream::fromString('hello')));
+        $handler = new CallbackHandler(static fn() => new Response(200, '', [], \KaririCode\Http\Core\Message\Stream::fromString('hello')));
 
         ob_start();
         $this->driver->serve($handler);

@@ -2,12 +2,12 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Runtime\Tests\Unit\Http;
+namespace KaririCode\Runtime\Tests\Unit\Core\Http;
 
-use KaririCode\Runtime\Http\HttpMessageFactory;
+use KaririCode\Runtime\Core\Http\HttpMessageFactory;
 use KaririCode\Runtime\Tests\Fixture\SapiHeaders;
-use KaririCode\Http\Message\Response;
-use KaririCode\Http\Message\Stream;
+use KaririCode\Http\Core\Message\Response;
+use KaririCode\Http\Core\Message\Stream;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UploadedFileInterface;

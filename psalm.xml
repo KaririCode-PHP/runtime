@@ -35,7 +35,7 @@
         </InvalidArgument>
         <PropertyNotSetInConstructor>
             <errorLevel type="suppress">
-                <referencedProperty name="KaririCode\Runtime\Lifecycle\RequestCycle::$requestsServed"/>
+                <referencedProperty name="KaririCode\Runtime\Core\Lifecycle\RequestCycle::$requestsServed"/>
             </errorLevel>
         </PropertyNotSetInConstructor>
     </issueHandlers>

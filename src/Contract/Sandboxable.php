@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Contract;
 
-use KaririCode\Runtime\Sandbox\SandboxSnapshot;
+use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
 
 // ── Sandboxable ──────────────────────────────────────────────────────
 // A stateful service whose request-scoped state RequestSandbox must

@@ -8,7 +8,7 @@ use Closure;
 use KaririCode\Contract\DI\BindableContainer;
 use KaririCode\Contract\DI\ServiceProvider;
 use KaririCode\Runtime\Runtime;
-use KaririCode\Runtime\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use Psr\Container\ContainerInterface;
 

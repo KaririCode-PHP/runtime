@@ -2,6 +2,40 @@
 
 All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed / Fixed. Errata IDs refer to [SPEC-001 §16](docs/spec/SPEC-001-runtime-v4.md).
 
+## [5.0.0] — 2026-12-17
+
+The folders of `src/` follow the project structure of the KaririCode
+Specification (§31). No behaviour changes: the moved classes keep their
+names and their code, and only their namespaces change.
+
+### Changed
+
+- **Breaking:** only the roles of §31 stay at the top of `src/`
+  (`Contract`, `ValueObject`, `Core`, `Configuration`, `Exception`,
+  `Event`, `Integration`, `Provider`, plus `Enum` and `Attribute`); the
+  folders of the domain move under `Core/`. Update the imports:
+
+  | 4.x | 5.0 |
+  |---|---|
+  | `KaririCode\Runtime\Driver\` | `KaririCode\Runtime\Core\Driver\` |
+  | `KaririCode\Runtime\Http\` | `KaririCode\Runtime\Core\Http\` |
+  | `KaririCode\Runtime\Lifecycle\` | `KaririCode\Runtime\Core\Lifecycle\` |
+  | `KaririCode\Runtime\Sandbox\` | `KaririCode\Runtime\Core\Sandbox\` |
+
+- The tests mirror the new folders.
+- Every method call, static call and `new` with three or more arguments
+  in `src/` names them (§30): 1 call.
+- The tests run against kariricode/http ^5.0, which moved its folders
+  the same way.
+- The lock moves to kariricode/contract 2.16.1, kariricode/exception
+  2.1.12, kariricode/http 5.0.0 and kariricode/router 5.0.0.
+
+### Added
+
+- `tests/Conformance/ProjectStructureTest.php` keeps the folders of
+  `src/` and `tests/` to §31, and `NamedArgumentsTest.php` keeps the calls
+  to §30, on every run.
+
 ## [4.1.0] — 2026-12-12
 
 ### Added
