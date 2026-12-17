@@ -155,10 +155,10 @@ A handler exception is logged at `error` with the Throwable under the PSR-3 `exc
 Without an error handler, a failed request is logged through PSR-3 and answered with the generic 500, and PHP's own handlers stay in place. Give the worker the process-level net of [KaririCode Specification ADR-001](https://github.com/KaririCode-PHP/specification/blob/main/adr/ADR-001-protocol-agnostic-error-model.md) (decision 6), any implementation of kariricode/contract's `ErrorHandling\ErrorHandler` such as [kariricode/error-handling](https://github.com/KaririCode-PHP/error-handling) 1.1 or later, and `run()` installs it before serving: a PHP warning becomes an `ErrorException` the request bracket answers, a fatal error is the net's to report and answer, and each failed request is reported once, through the net, under its correlation ID ([ADR-009](docs/adr/ADR-009-the-error-handler.md)).
 
 ```php
-// illustrative — needs kariricode/error-handling ^1.1, a PSR-3 logger and your kernel
+// illustrative — needs kariricode/error-handling ^2.0, a PSR-3 logger and your kernel
+use KaririCode\ErrorHandling\Core\Reporter\LoggerReporter;
 use KaririCode\ErrorHandling\ErrorHandler;
 use KaririCode\ErrorHandling\Incident;
-use KaririCode\ErrorHandling\Reporter\LoggerReporter;
 use KaririCode\Runtime\Runtime;
 
 $errors = new ErrorHandler(
