@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Use the current dependency graph in a disposable checkout with kcode initialized.
 set -euo pipefail
-ref=f4d965a54040b08780edfdc7224dde6a6a4650e3
+ref=a662ccc74c29fedeed896c1514555d80288069d0
 # Keep the package's published constraints and the conformance fixture intact.
 manifest=$(mktemp ./http-integration-XXXXXXXX.json)
 lock=${manifest%.json}.lock
