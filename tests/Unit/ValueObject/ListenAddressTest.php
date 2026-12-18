@@ -4,10 +4,11 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Unit\ValueObject;
 
-use KaririCode\Runtime\Exception\ConfigurationException;
+use KaririCode\Runtime\Exception\InvalidListenAddressException;
 use KaririCode\Runtime\Exception\RtCode;
 use KaririCode\Runtime\ValueObject\ListenAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class ListenAddressTest extends TestCase
@@ -28,7 +29,8 @@ final class ListenAddressTest extends TestCase
     }
 
     #[DataProvider('validAddresses')]
-    public function testParsesSupportedForms(string $listen, string $host, int $port, bool $isIpv6): void
+    #[Test]
+    public function parsesSupportedForms(string $listen, string $host, int $port, bool $isIpv6): void
     {
         $address = ListenAddress::fromString($listen);
 
@@ -51,15 +53,16 @@ final class ListenAddressTest extends TestCase
     }
 
     #[DataProvider('invalidAddresses')]
-    public function testRejectsInvalidFormsWithTheReason(string $listen, string $reason): void
+    #[Test]
+    public function rejectsInvalidFormsWithTheReason(string $listen, string $reason): void
     {
         try {
             ListenAddress::fromString($listen);
             self::fail('RT_9411 expected');
-        } catch (ConfigurationException $exception) {
+        } catch (InvalidListenAddressException $exception) {
             self::assertSame(RtCode::InvalidListenAddress, $exception->errorCode);
-            self::assertSame("[RT_9411] Listen address is malformed: {$reason}", $exception->getMessage());
-            self::assertSame($listen, $exception->subject);
+            self::assertSame("[RT_9411] Listen address is malformed: {$reason}.", $exception->getMessage());
+            self::assertSame($listen, $exception->listen);
         }
     }
 }

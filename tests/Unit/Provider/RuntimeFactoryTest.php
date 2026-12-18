@@ -12,12 +12,14 @@ use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\InMemoryContainer;
 use KaririCode\Runtime\Tests\Fixture\RecordingErrorHandler;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
 
 final class RuntimeFactoryTest extends TestCase
 {
-    public function testUsesTheContainersSandboxInstance(): void
+    #[Test]
+    public function usesTheContainersSandboxInstance(): void
     {
         // Regression: v4.0.4 bound one RequestSandbox in the container while
         // Runtime::boot() created another, so services registered through the
@@ -33,7 +35,8 @@ final class RuntimeFactoryTest extends TestCase
         self::assertSame(DriverType::PhpFpm, $runtime->metrics()->driver);
     }
 
-    public function testFallsBackWhenOptionalEntriesAreAbsent(): void
+    #[Test]
+    public function fallsBackWhenOptionalEntriesAreAbsent(): void
     {
         $container = new InMemoryContainer();
         $container->set(WorkerConfig::class, new WorkerConfig(DriverType::PhpFpm));
@@ -44,7 +47,8 @@ final class RuntimeFactoryTest extends TestCase
         self::assertNull($runtime->errorHandler);
     }
 
-    public function testUsesTheErrorHandlerBoundUnderTheContractsName(): void
+    #[Test]
+    public function usesTheErrorHandlerBoundUnderTheContractsName(): void
     {
         $errors = new RecordingErrorHandler();
         $container = new InMemoryContainer();
@@ -57,7 +61,8 @@ final class RuntimeFactoryTest extends TestCase
         self::assertSame(0, $errors->installations, 'run() installs it');
     }
 
-    public function testRejectsAnErrorHandlerEntryOfTheWrongType(): void
+    #[Test]
+    public function rejectsAnErrorHandlerEntryOfTheWrongType(): void
     {
         $container = new InMemoryContainer();
         $container->set(WorkerConfig::class, new WorkerConfig(DriverType::PhpFpm));
@@ -69,7 +74,8 @@ final class RuntimeFactoryTest extends TestCase
         (new RuntimeFactory())($container);
     }
 
-    public function testRejectsEntriesOfTheWrongType(): void
+    #[Test]
+    public function rejectsEntriesOfTheWrongType(): void
     {
         $container = new InMemoryContainer();
         $container->set(WorkerConfig::class, 'not a config');
@@ -80,7 +86,8 @@ final class RuntimeFactoryTest extends TestCase
         (new RuntimeFactory())($container);
     }
 
-    public function testRejectsALoggerEntryOfTheWrongType(): void
+    #[Test]
+    public function rejectsALoggerEntryOfTheWrongType(): void
     {
         $container = new InMemoryContainer();
         $container->set(LoggerInterface::class, new \stdClass());

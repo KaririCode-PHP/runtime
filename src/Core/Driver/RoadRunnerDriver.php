@@ -4,18 +4,18 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Core\Driver;
 
+use KaririCode\Http\Core\Factory\HttpFactory;
 use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Contract\RuntimeDriver;
-use KaririCode\Runtime\Enum\DriverType;
-use KaririCode\Runtime\Enum\WorkerEvent;
-use KaririCode\Runtime\Exception\ConfigurationException;
 use KaririCode\Runtime\Core\Http\HttpMessageFactory;
 use KaririCode\Runtime\Core\Lifecycle\RequestCycle;
 use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
 use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Enum\DriverType;
+use KaririCode\Runtime\Enum\WorkerEvent;
+use KaririCode\Runtime\Exception\DriverUnavailableException;
 use KaririCode\Runtime\ValueObject\RuntimeResult;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
-use KaririCode\Http\Core\Factory\HttpFactory;
 use Psr\Http\Server\RequestHandlerInterface;
 use Spiral\RoadRunner\Http\PSR7Worker;
 use Spiral\RoadRunner\Http\PSR7WorkerInterface;
@@ -156,10 +156,7 @@ final class RoadRunnerDriver implements RuntimeDriver
     private function connect(): PSR7WorkerInterface
     {
         if (!self::isAvailable()) {
-            throw ConfigurationException::driverUnavailable(
-                DriverType::RoadRunner->value,
-                'RR_MODE=http (set by RoadRunner) plus spiral/roadrunner-http and kariricode/http',
-            );
+            throw DriverUnavailableException::roadRunnerHttp();
         }
 
         $psr17 = new HttpFactory();

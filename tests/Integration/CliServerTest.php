@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -71,7 +72,8 @@ final class CliServerTest extends TestCase
         }
     }
 
-    public function testAcceptedWithLocationKeepsItsStatus(): void
+    #[Test]
+    public function acceptedWithLocationKeepsItsStatus(): void
     {
         // Regression: v4.0.4 answered 302 Found — PHP rewrites the status when
         // a Location header is sent unless 201/3xx is already set.
@@ -81,7 +83,8 @@ final class CliServerTest extends TestCase
         self::assertContains('Location: /jobs/1', $response['headers']);
     }
 
-    public function testEveryCookieIsEmitted(): void
+    #[Test]
+    public function everyCookieIsEmitted(): void
     {
         $cookies = array_values(array_filter(
             $this->get('/cookies')['headers'],
@@ -91,7 +94,8 @@ final class CliServerTest extends TestCase
         self::assertSame(['Set-Cookie: a=1; Path=/', 'Set-Cookie: b=2; Path=/'], $cookies);
     }
 
-    public function testStrayOutputDoesNotCorruptStatusOrHeaders(): void
+    #[Test]
+    public function strayOutputDoesNotCorruptStatusOrHeaders(): void
     {
         $response = $this->get('/stray');
 
@@ -100,7 +104,8 @@ final class CliServerTest extends TestCase
         self::assertSame('body', $response['body']);
     }
 
-    public function testLargeBodyIsStreamedIntact(): void
+    #[Test]
+    public function largeBodyIsStreamedIntact(): void
     {
         $response = $this->get('/large');
 
@@ -108,7 +113,8 @@ final class CliServerTest extends TestCase
         self::assertSame(md5(str_repeat('0123456789abcdef', 65536)), md5($response['body']));
     }
 
-    public function testFailureAnswersGeneric500WithoutDetails(): void
+    #[Test]
+    public function failureAnswersGeneric500WithoutDetails(): void
     {
         $response = $this->get('/boom');
 

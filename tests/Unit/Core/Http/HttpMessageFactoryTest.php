@@ -8,6 +8,7 @@ use KaririCode\Runtime\Core\Http\HttpMessageFactory;
 use KaririCode\Runtime\Tests\Fixture\SapiHeaders;
 use KaririCode\Http\Core\Message\Response;
 use KaririCode\Http\Core\Message\Stream;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UploadedFileInterface;
@@ -21,7 +22,8 @@ final class HttpMessageFactoryTest extends TestCase
         $this->factory = new HttpMessageFactory();
     }
 
-    public function testSwooleKeepsTheOriginalQueryAndSeparateParsedData(): void
+    #[Test]
+    public function swooleKeepsTheOriginalQueryAndSeparateParsedData(): void
     {
         $request = $this->factory->fromSwoole(
             server: ['request_uri' => '/a?tag=x%20y', 'query_string' => 'ignored=1'],
@@ -40,7 +42,8 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame(['count' => 2], $request->getParsedBody());
     }
 
-    public function testSwooleRequestGetsServerParamsInSuperglobalShape(): void
+    #[Test]
+    public function swooleRequestGetsServerParamsInSuperglobalShape(): void
     {
         // Regression: v4.0.4 passed Swoole's lowercase keys through, so
         // getServerParams()['REMOTE_ADDR'] was null for every middleware.
@@ -75,7 +78,8 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame('{"sku":42}', (string) $request->getBody());
     }
 
-    public function testFailedUploadBecomesAnUploadedFileInsteadOfA500(): void
+    #[Test]
+    public function failedUploadBecomesAnUploadedFileInsteadOfA500(): void
     {
         // Regression: v4.0.4 opened '' as a stream and failed the whole request.
         $request = $this->factory->fromSwoole(
@@ -93,7 +97,8 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame(UPLOAD_ERR_NO_FILE, $avatar->getError());
     }
 
-    public function testNestedPerFileUploadLayoutIsNormalised(): void
+    #[Test]
+    public function nestedPerFileUploadLayoutIsNormalised(): void
     {
         // Regression: v4.0.4 skipped entries without a top-level tmp_name.
         $tmp = tempnam(sys_get_temp_dir(), 'kc');
@@ -121,7 +126,8 @@ final class HttpMessageFactoryTest extends TestCase
         }
     }
 
-    public function testGenericErrorResponsesDoNotCarryDetails(): void
+    #[Test]
+    public function genericErrorResponsesDoNotCarryDetails(): void
     {
         $error = $this->factory->serverErrorResponse();
         self::assertSame(500, $error->getStatusCode());
@@ -131,7 +137,8 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame(400, $this->factory->badRequestResponse()->getStatusCode());
     }
 
-    public function testEmitStreamsTheWholeBody(): void
+    #[Test]
+    public function emitStreamsTheWholeBody(): void
     {
         $body = str_repeat('0123456789', 5000);
 
@@ -143,7 +150,8 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame($body, $output);
     }
 
-    public function testEmitDiscardsOnlyBuffersOpenedByTheApplication(): void
+    #[Test]
+    public function emitDiscardsOnlyBuffersOpenedByTheApplication(): void
     {
         ob_start();
         $this->factory->fromGlobals();
@@ -155,7 +163,8 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame('clean body', (string) ob_get_clean());
     }
 
-    public function testEmitServerErrorWritesTheGenericBody(): void
+    #[Test]
+    public function emitServerErrorWritesTheGenericBody(): void
     {
         ob_start();
         $this->factory->fromGlobals();
@@ -164,7 +173,8 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame('{"error":"Internal Server Error"}', (string) ob_get_clean());
     }
 
-    public function testEmitPassesTheStatusToEveryHeaderAndKeepsEveryCookie(): void
+    #[Test]
+    public function emitPassesTheStatusToEveryHeaderAndKeepsEveryCookie(): void
     {
         // Regression (E33): header('Location: …') turns the status into 302
         // unless the status travels with it; E27: every Set-Cookie is kept.
@@ -192,7 +202,8 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame(202, SapiHeaders::$status);
     }
 
-    public function testEmitAfterHeadersWereSentWritesOnlyTheBody(): void
+    #[Test]
+    public function emitAfterHeadersWereSentWritesOnlyTheBody(): void
     {
         SapiHeaders::record(alreadySent: true);
 
@@ -210,7 +221,8 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame(200, SapiHeaders::$status);
     }
 
-    public function testStrayOutputAfterFromGlobalsIsDiscardedByEmit(): void
+    #[Test]
+    public function strayOutputAfterFromGlobalsIsDiscardedByEmit(): void
     {
         ob_start();
         $this->factory->fromGlobals();
@@ -220,7 +232,8 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame('body', (string) ob_get_clean());
     }
 
-    public function testEmitServerErrorAfterHeadersWereSentDropsTheApplicationsBuffers(): void
+    #[Test]
+    public function emitServerErrorAfterHeadersWereSentDropsTheApplicationsBuffers(): void
     {
         SapiHeaders::record(alreadySent: true);
 
@@ -240,7 +253,8 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame('', $output, 'appending a JSON body to a response on the wire would corrupt it');
     }
 
-    public function testEmitRewindsASeekableBody(): void
+    #[Test]
+    public function emitRewindsASeekableBody(): void
     {
         $body = Stream::fromString('from the start');
         $body->seek(0, SEEK_END);
@@ -252,7 +266,8 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame('from the start', (string) ob_get_clean());
     }
 
-    public function testEmitWritesABodyThatCannotBeReadThroughItsStringForm(): void
+    #[Test]
+    public function emitWritesABodyThatCannotBeReadThroughItsStringForm(): void
     {
         $body = self::createStub(StreamInterface::class);
         $body->method('isSeekable')->willReturn(false);
@@ -268,7 +283,8 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame('rendered', (string) ob_get_clean());
     }
 
-    public function testEmitStopsWhenAStreamReadsNothingBeforeItsEnd(): void
+    #[Test]
+    public function emitStopsWhenAStreamReadsNothingBeforeItsEnd(): void
     {
         $body = self::createStub(StreamInterface::class);
         $body->method('isSeekable')->willReturn(false);

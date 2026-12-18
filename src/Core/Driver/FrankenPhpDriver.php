@@ -6,13 +6,13 @@ namespace KaririCode\Runtime\Core\Driver;
 
 use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Contract\RuntimeDriver;
-use KaririCode\Runtime\Enum\DriverType;
-use KaririCode\Runtime\Enum\WorkerEvent;
-use KaririCode\Runtime\Exception\ConfigurationException;
 use KaririCode\Runtime\Core\Http\HttpMessageFactory;
 use KaririCode\Runtime\Core\Lifecycle\RequestCycle;
 use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
 use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Enum\DriverType;
+use KaririCode\Runtime\Enum\WorkerEvent;
+use KaririCode\Runtime\Exception\DriverUnavailableException;
 use KaririCode\Runtime\ValueObject\RuntimeResult;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -96,10 +96,7 @@ final class FrankenPhpDriver implements RuntimeDriver
     public function serve(RequestHandlerInterface $handler): void
     {
         if (!function_exists('frankenphp_handle_request')) {
-            throw ConfigurationException::driverUnavailable(
-                DriverType::FrankenPhp->value,
-                'the FrankenPHP SAPI (frankenphp_handle_request() is undefined)',
-            );
+            throw DriverUnavailableException::frankenPhpSapi();
         }
 
         ignore_user_abort(true);

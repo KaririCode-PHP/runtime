@@ -1,0 +1,14 @@
+{
+    "schema_version": "1.0",
+    "php_version": "8.4.28",
+    "lanes": {
+        "runtime-request/jit": {
+            "instructions": 17198466,
+            "ratio": null
+        },
+        "runtime-request/opcache": {
+            "instructions": 19426732,
+            "ratio": null
+        }
+    }
+}

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace KaririCode\Runtime\ValueObject;
 
 use KaririCode\Runtime\Exception\ConfigurationException;
+use KaririCode\Runtime\Exception\InvalidListenAddressException;
 
 // ── ListenAddress ────────────────────────────────────────────────────
 // A validated bind address for servers the runtime starts itself
@@ -63,13 +64,13 @@ final readonly class ListenAddress
             $closingBracket = strpos($listen, ']');
 
             if ($closingBracket === false) {
-                throw ConfigurationException::invalidListenAddress('unterminated IPv6 literal', $listen);
+                throw InvalidListenAddressException::unterminatedIpv6($listen);
             }
 
             $rest = substr($listen, $closingBracket + 1);
 
             if ($rest !== '' && !str_starts_with($rest, ':')) {
-                throw ConfigurationException::invalidListenAddress('unexpected text after the IPv6 literal', $listen);
+                throw InvalidListenAddressException::textAfterIpv6($listen);
             }
 
             return self::build(listen: $listen, host: substr(string: $listen, offset: 1, length: $closingBracket - 1), port: substr($rest, 1), isIpv6: true);
@@ -91,7 +92,7 @@ final readonly class ListenAddress
     private static function build(string $listen, string $host, string $port, bool $isIpv6): self
     {
         if ($host === '') {
-            throw ConfigurationException::invalidListenAddress('missing host', $listen);
+            throw InvalidListenAddressException::missingHost($listen);
         }
 
         if ($port === '') {
@@ -101,7 +102,7 @@ final readonly class ListenAddress
         $number = filter_var(value: $port, filter: FILTER_VALIDATE_INT, options: ['options' => ['min_range' => 1, 'max_range' => 65535]]);
 
         if ($number === false) {
-            throw ConfigurationException::invalidListenAddress('the port must be an integer from 1 to 65535', $listen);
+            throw InvalidListenAddressException::portOutOfRange($listen);
         }
 
         return new self(host: $host, port: $number, isIpv6: $isIpv6);

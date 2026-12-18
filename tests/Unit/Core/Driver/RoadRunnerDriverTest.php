@@ -19,6 +19,7 @@ use KaririCode\Runtime\ValueObject\WorkerConfig;
 use LogicException;
 use KaririCode\Http\Core\Message\Response;
 use KaririCode\Http\Core\Message\ServerRequest;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
 use Spiral\RoadRunner\WorkerInterface;
@@ -36,7 +37,8 @@ final class RoadRunnerDriverTest extends TestCase
         $this->logger = new RecordingLogger();
     }
 
-    public function testServesUntilRoadRunnerStopsTheWorker(): void
+    #[Test]
+    public function servesUntilRoadRunnerStopsTheWorker(): void
     {
         $fake = new FakePsr7Worker([new ServerRequest('GET', '/a'), new ServerRequest('GET', '/b'), null], self::createStub(WorkerInterface::class));
 
@@ -48,7 +50,8 @@ final class RoadRunnerDriverTest extends TestCase
         self::assertSame(1, $this->hook->count(WorkerEvent::Stopping));
     }
 
-    public function testMalformedPayloadGets400AndServingContinues(): void
+    #[Test]
+    public function malformedPayloadGets400AndServingContinues(): void
     {
         $fake = new FakePsr7Worker(
             [new UnexpectedValueException('bad frame'), new ServerRequest('GET', '/ok'), null],
@@ -62,7 +65,8 @@ final class RoadRunnerDriverTest extends TestCase
         self::assertCount(1, $this->logger->recordsAt(LogLevel::WARNING));
     }
 
-    public function testHandlerFailureAnswersGeneric500WithoutLeakingTheException(): void
+    #[Test]
+    public function handlerFailureAnswersGeneric500WithoutLeakingTheException(): void
     {
         // Regression: v4.0.4 sent (string) $exception — trace included — to RoadRunner.
         $fake = new FakePsr7Worker([new ServerRequest('GET', '/'), null], self::createStub(WorkerInterface::class));
@@ -76,7 +80,8 @@ final class RoadRunnerDriverTest extends TestCase
         self::assertCount(1, $this->logger->recordsAt(LogLevel::ERROR));
     }
 
-    public function testRecyclingUsesTheStopHandshake(): void
+    #[Test]
+    public function recyclingUsesTheStopHandshake(): void
     {
         // Regression: v4.0.4 broke out and exited without telling RoadRunner.
         $worker = $this->createMock(WorkerInterface::class);
@@ -94,7 +99,8 @@ final class RoadRunnerDriverTest extends TestCase
         self::assertSame(1, $this->hook->count(WorkerEvent::Stopping));
     }
 
-    public function testOnlyHttpWorkersAreAvailable(): void
+    #[Test]
+    public function onlyHttpWorkersAreAvailable(): void
     {
         $_SERVER['RR_MODE'] = 'jobs';
 
@@ -107,7 +113,8 @@ final class RoadRunnerDriverTest extends TestCase
         }
     }
 
-    public function testStopIsRequestedOnceWhileRoadRunnerDrainsTheWorker(): void
+    #[Test]
+    public function stopIsRequestedOnceWhileRoadRunnerDrainsTheWorker(): void
     {
         // RoadRunner may hand over requests already dispatched before its
         // stop command arrives; they are served without asking again.
@@ -127,7 +134,8 @@ final class RoadRunnerDriverTest extends TestCase
         self::assertCount(1, $recycling);
     }
 
-    public function testCollectsGarbageAfterEveryResponse(): void
+    #[Test]
+    public function collectsGarbageAfterEveryResponse(): void
     {
         $requests = array_map(static fn(int $i) => new ServerRequest('GET', "/{$i}"), range(1, 3));
         $fake = new FakePsr7Worker([...$requests, null], self::createStub(WorkerInterface::class));
@@ -144,7 +152,8 @@ final class RoadRunnerDriverTest extends TestCase
         self::assertGreaterThanOrEqual(3, gc_status()['runs'] - $runs);
     }
 
-    public function testServingOutsideRoadRunnerFailsInsteadOfConnecting(): void
+    #[Test]
+    public function servingOutsideRoadRunnerFailsInsteadOfConnecting(): void
     {
         $driver = new RoadRunnerDriver(new RequestSandbox(), new WorkerLifecycle(), new HttpMessageFactory());
 

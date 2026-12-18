@@ -10,13 +10,15 @@ use KaririCode\Runtime\Enum\RecycleReason;
 use KaririCode\Runtime\Exception\ConfigurationException;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class WorkerConfigTest extends TestCase
 {
     private const int MB = 1_048_576;
 
-    public function testDefaults(): void
+    #[Test]
+    public function theDefaultsAreFourWorkersOf500RequestsOnPort8000(): void
     {
         $config = new WorkerConfig(DriverType::Swoole);
 
@@ -43,14 +45,16 @@ final class WorkerConfigTest extends TestCase
      * @param array{workers?: int, maxRequests?: int, listen?: string, memoryLimitMb?: int} $arguments
      */
     #[DataProvider('invalidArguments')]
-    public function testInvariantsAreEnforced(array $arguments): void
+    #[Test]
+    public function invariantsAreEnforced(array $arguments): void
     {
         $this->expectException(ConfigurationException::class);
 
         new WorkerConfig(DriverType::Swoole, ...$arguments);
     }
 
-    public function testFromEnvironmentParsesEveryVariable(): void
+    #[Test]
+    public function fromEnvironmentParsesEveryVariable(): void
     {
         $config = WorkerConfig::fromEnvironment(new Environment([
             'KARIRICODE_RUNTIME_DRIVER' => 'swoole',
@@ -69,7 +73,8 @@ final class WorkerConfigTest extends TestCase
         self::assertSame(256, $config->memoryLimitMb);
     }
 
-    public function testHttp2AcceptsNumericTrue(): void
+    #[Test]
+    public function http2AcceptsNumericTrue(): void
     {
         // Regression: v4.0.4 compared against the literal 'true', so "1" disabled HTTP/2.
         $config = WorkerConfig::fromEnvironment(new Environment([
@@ -80,7 +85,8 @@ final class WorkerConfigTest extends TestCase
         self::assertTrue($config->http2);
     }
 
-    public function testMalformedVariableFailsAtBoot(): void
+    #[Test]
+    public function malformedVariableFailsAtBoot(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(9402);
@@ -88,7 +94,8 @@ final class WorkerConfigTest extends TestCase
         WorkerConfig::fromEnvironment(new Environment(['KARIRICODE_MAX_REQUESTS' => 'lots']));
     }
 
-    public function testDefaultMemoryThresholdStaysBelowPhpMemoryLimit(): void
+    #[Test]
+    public function defaultMemoryThresholdStaysBelowPhpMemoryLimit(): void
     {
         // Regression: a fixed 128 MB default equals PHP's default memory_limit,
         // so the recycle could never fire before PHP's own fatal error.
@@ -99,40 +106,46 @@ final class WorkerConfigTest extends TestCase
         self::assertSame(0, WorkerConfig::defaultMemoryLimitMb(''), 'memory_limit unreadable');
     }
 
-    public function testRecycleReasonIsNullWithinLimits(): void
+    #[Test]
+    public function recycleReasonIsNullWithinLimits(): void
     {
         $config = new WorkerConfig(DriverType::FrankenPhp, maxRequests: 10, memoryLimitMb: 64);
 
         self::assertNull($config->recycleReason(9, 10 * self::MB));
     }
 
-    public function testRecycleReasonAfterMaxRequests(): void
+    #[Test]
+    public function recycleReasonAfterMaxRequests(): void
     {
         $config = new WorkerConfig(DriverType::FrankenPhp, maxRequests: 10);
 
         self::assertSame(RecycleReason::MaxRequests, $config->recycleReason(10, 0));
     }
 
-    public function testMemoryTakesPrecedenceOverRequestCount(): void
+    #[Test]
+    public function memoryTakesPrecedenceOverRequestCount(): void
     {
         $config = new WorkerConfig(DriverType::FrankenPhp, maxRequests: 10, memoryLimitMb: 64);
 
         self::assertSame(RecycleReason::MemoryLimit, $config->recycleReason(10, 65 * self::MB));
     }
 
-    public function testZeroDisablesBothLimits(): void
+    #[Test]
+    public function zeroDisablesBothLimits(): void
     {
         $config = new WorkerConfig(DriverType::FrankenPhp, maxRequests: 0, memoryLimitMb: 0);
 
         self::assertNull($config->recycleReason(PHP_INT_MAX, PHP_INT_MAX));
     }
 
-    public function testOneWorkerIsEnough(): void
+    #[Test]
+    public function oneWorkerIsEnough(): void
     {
         self::assertSame(1, new WorkerConfig(DriverType::Swoole, workers: 1)->workers);
     }
 
-    public function testFromEnvironmentDefaultsWhenNothingIsSet(): void
+    #[Test]
+    public function fromEnvironmentDefaultsWhenNothingIsSet(): void
     {
         $config = WorkerConfig::fromEnvironment(new Environment(['KARIRICODE_RUNTIME_DRIVER' => 'swoole']));
 
@@ -142,7 +155,8 @@ final class WorkerConfigTest extends TestCase
         self::assertTrue($config->http2);
     }
 
-    public function testMemoryAtTheLimitDoesNotRecycleYet(): void
+    #[Test]
+    public function memoryAtTheLimitDoesNotRecycleYet(): void
     {
         $config = new WorkerConfig(DriverType::FrankenPhp, maxRequests: 0, memoryLimitMb: 64);
 

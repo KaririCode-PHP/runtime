@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 /**
@@ -84,7 +85,8 @@ final class ErrorHandlerServerTest extends TestCase
         file_put_contents(self::$reports, '');
     }
 
-    public function testAWarningBecomesAFailedRequestReportedUnderTheRequestId(): void
+    #[Test]
+    public function aWarningBecomesAFailedRequestReportedUnderTheRequestId(): void
     {
         $response = $this->get('/warning', 'req-42');
 
@@ -93,7 +95,8 @@ final class ErrorHandlerServerTest extends TestCase
         self::assertSame(['req-42 ErrorException: file_get_contents(/nonexistent/settings.json): Failed to open stream: No such file or directory'], $this->reports());
     }
 
-    public function testAFailedRequestIsReportedOnceAndItsDetailsStayOutOfTheResponse(): void
+    #[Test]
+    public function aFailedRequestIsReportedOnceAndItsDetailsStayOutOfTheResponse(): void
     {
         $response = $this->get('/boom', 'req-43');
 
@@ -102,7 +105,8 @@ final class ErrorHandlerServerTest extends TestCase
         self::assertSame(['req-43 LogicException: connection to db.internal refused for user root (canary 7f3a9c)'], $this->reports());
     }
 
-    public function testAServedRequestReportsNothing(): void
+    #[Test]
+    public function aServedRequestReportsNothing(): void
     {
         $response = $this->get('/', 'req-44');
 

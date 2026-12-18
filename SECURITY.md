@@ -2,7 +2,7 @@
 
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
-Specification 4.6.0 §20–§24 and §32.
+Specification 4.8.1 §20–§24 and §32.
 
 ## Reporting a vulnerability
 
@@ -14,8 +14,8 @@ vulnerabilities. The fix timeline is agreed per report.
 
 | Version | Status |
 |---|---|
-| 5.x | Supported |
-| < 5.0 | Not supported |
+| 6.x | Supported |
+| < 6.0 | Not supported |
 
 ## Threat Model
 
@@ -87,7 +87,7 @@ self-test run in CI.
   checksum, pins every action by its full commit SHA and runs the
   dependency review on pull requests.
 - Release tags are created and signed by the maintainer (Specification
-  4.6.0 §32.2).
+  4.8.1 §32.2).
 
 ## Hardening checklist for applications
 

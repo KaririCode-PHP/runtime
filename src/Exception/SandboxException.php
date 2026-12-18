@@ -33,8 +33,11 @@ use Throwable;
  *         $logger->critical($e->getMessage(), ['services' => $e->serviceIds, 'exception' => $e->getPrevious()]);
  *     }
  *
- * References: ADR-002, ADR-008; Spec V4.3.3 §8.4 (Runtime family). ARFA
- * 1.3 P5: coded failures.
+ * One final class per failure (KaririCode Specification 4.8.1 §8.4,
+ * ADR-010): a kariricode/contract Runtime failure, code RT_9430.
+ *
+ * References: ADR-002, ADR-008, ADR-010; KaririCode Specification 4.8.1
+ * §8.4 (Runtime family). ARFA 1.3 P5: coded failures.
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/README.md
  *

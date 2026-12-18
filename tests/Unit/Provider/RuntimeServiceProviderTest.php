@@ -10,11 +10,13 @@ use KaririCode\Runtime\Runtime;
 use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\InMemoryContainer;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class RuntimeServiceProviderTest extends TestCase
 {
-    public function testRegistersEveryBindingAsSingleton(): void
+    #[Test]
+    public function registersEveryBindingAsSingleton(): void
     {
         $container = new InMemoryContainer();
 
@@ -26,7 +28,8 @@ final class RuntimeServiceProviderTest extends TestCase
         );
     }
 
-    public function testRuntimeResolvedFromTheContainerSharesItsSandbox(): void
+    #[Test]
+    public function runtimeResolvedFromTheContainerSharesItsSandbox(): void
     {
         $container = new InMemoryContainer();
         new RuntimeServiceProvider()->register($container);
@@ -39,7 +42,8 @@ final class RuntimeServiceProviderTest extends TestCase
         self::assertSame($sandbox, $runtime->sandbox);
     }
 
-    public function testBindingsAreTheThreeRuntimeServices(): void
+    #[Test]
+    public function bindingsAreTheThreeRuntimeServices(): void
     {
         self::assertSame(
             [WorkerConfig::class, RequestSandbox::class, Runtime::class],
@@ -47,7 +51,8 @@ final class RuntimeServiceProviderTest extends TestCase
         );
     }
 
-    public function testBootAddsNothing(): void
+    #[Test]
+    public function bootAddsNothing(): void
     {
         $container = new InMemoryContainer();
         $provider = new RuntimeServiceProvider();
