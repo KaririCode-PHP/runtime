@@ -28,7 +28,7 @@ drivers, the request cycle and the sandbox behave as before.
 - The inline override of `src/` names the tool limitation it works around
   (E-077).
 - Tests carry `#[Test]` and no `test` prefix (§19.8).
-- The tests run against kariricode/http ^6.0.
+- The tests run against kariricode/http ^6.0.1, and `tools/test-http.sh` pins its 6.0.1 commit with the dependencies it needs.
 - Declares KaririCode Specification 4.8.1; the toolchain is kcode 1.9.0.
 - The lock moves to kariricode/contract 2.17.1, kariricode/exception 2.2.1,
   kariricode/http 6.0.1 and kariricode/router 6.0.1.

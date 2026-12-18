@@ -29,7 +29,7 @@
         "psr/log": "^3.0"
     },
     "require-dev": {
-        "kariricode/http": "^6.0",
+        "kariricode/http": "^6.0.1",
         "psr/http-factory": "^1.1",
         "spiral/roadrunner-http": "^3.6.1",
         "spiral/roadrunner-worker": "^3.6.1",
