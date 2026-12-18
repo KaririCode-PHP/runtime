@@ -224,6 +224,13 @@ $runtime = Runtime::boot(
 );
 ```
 
+kariricode/framework 6.1 boots `RuntimeServiceProvider` without being told: the
+package declares it under `extra.kariricode.providers` of its
+composer.json, and `PackageManifest` reads it from the installed
+packages. An application that needs another configuration passes its own
+instance to `PackageManifest::providers()`, which takes the place of the
+declared one.
+
 ## Environment variables
 
 | Variable | Default | Applies to |
