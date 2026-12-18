@@ -21,8 +21,8 @@ tools locked in `devkit.lock`. The component version is 6.1.0, released from thi
 | Complexity | `composer complexity` | §13 budgets | 123 methods within the §13 budgets of the Specification 4.8.0; 1 accepted breaches | pass |
 | Algorithmic cost | `kcode perf:audit` | 0 findings outside the baseline | 33 file(s) in 30 ms, 0 finding(s), 0 accepted by the baseline | pass |
 | Instruction counts | `composer perf-cachegrind` | every lane within 1% of the baseline (§13.4) | runtime-request 19,426,732 (opcache) and 17,198,466 (jit) instructions per steady pass, PHP 8.4.28, with `opcache.file_update_protection=0`; a pass serves 100 requests through `fromSwoole()`, a `RequestCycle` with four sandboxed services and two lifecycle hooks, and a JSON response (local run; ADR-011) | pass |
-| Unit tests | `composer test` | every suite passes; failOn* set | 424 tests, 5220 assertions | pass |
-| Mutation | `composer mutation` | MSI and covered MSI ≥ 80% | covered-code MSI 96%, mutation code coverage 100%, 15 escaped | pass |
+| Unit tests | `composer test` | every suite passes; failOn* set | 212 tests, 2610 assertions; `tools/test-http.sh` runs them again on the kariricode/http 6.0.1 commit it pins | pass |
+| Mutation | `composer mutation` | MSI and covered MSI ≥ 80% | covered-code MSI 96%, mutation code coverage 100%, 15 escaped (the 15 of 5.0.0, an open item below) | pass |
 | Security | `composer security` | no advisory; secret scan clean | no advisory, secret-scan: 0 finding(s) | pass |
 | Specification | `kcode spec:check` | 0 failed | passed (7 passed, 1 warning(s), 0 failed, 0 incomplete) | pass |
 | Examples (§17.3) | `kcode docs:examples:run` | 0 failed | 7 examples: 1 passed, 0 failed, 6 illustrative not run. | pass |
