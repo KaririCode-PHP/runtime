@@ -29,7 +29,7 @@
         "psr/log": "^3.0"
     },
     "require-dev": {
-        "kariricode/http": "^5.0",
+        "kariricode/http": "^6.0",
         "psr/http-factory": "^1.1",
         "spiral/roadrunner-http": "^3.6.1",
         "spiral/roadrunner-worker": "^3.6.1",
@@ -64,6 +64,7 @@
         "psalm": "kcode run psalm --no-cache --show-info=false",
         "complexity": "kcode complexity src tools/complexity-baseline.json",
         "perf-audit": "kcode perf:audit",
+        "perf-cachegrind": "kcode --no-docker perf:cachegrind",
         "mutation": [
             "Composer\\Config::disableProcessTimeout",
             "kcode run infection --threads=max --no-progress --show-mutations=0"
@@ -97,11 +98,11 @@
                 "version": "5.0",
                 "level": 2
             },
-            "spec": "4.6.0",
+            "spec": "4.8.1",
             "error-code-range": "RT 9400–9499"
         },
         "branch-alias": {
-            "dev-main": "5.x-dev"
+            "dev-main": "6.x-dev"
         }
     },
     "support": {

@@ -7,11 +7,13 @@ namespace KaririCode\Runtime\Tests\Unit\Enum;
 use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Exception\ConfigurationException;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class DriverTypeTest extends TestCase
 {
-    public function testExplicitDriverIsCaseInsensitiveAndTrimmed(): void
+    #[Test]
+    public function explicitDriverIsCaseInsensitiveAndTrimmed(): void
     {
         self::assertSame(
             DriverType::FrankenPhp,
@@ -19,7 +21,8 @@ final class DriverTypeTest extends TestCase
         );
     }
 
-    public function testUnknownDriverRaisesCodedError(): void
+    #[Test]
+    public function unknownDriverRaisesCodedError(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(9400);
@@ -27,7 +30,8 @@ final class DriverTypeTest extends TestCase
         DriverType::fromEnvironment(new Environment(['KARIRICODE_RUNTIME_DRIVER' => 'fpm']));
     }
 
-    public function testBlankDriverFallsBackToDetection(): void
+    #[Test]
+    public function blankDriverFallsBackToDetection(): void
     {
         self::assertSame(
             DriverType::PhpFpm,
@@ -35,7 +39,8 @@ final class DriverTypeTest extends TestCase
         );
     }
 
-    public function testFrankenPhpRequiresTheWorkerMarkerNotJustTheFunction(): void
+    #[Test]
+    public function frankenPhpRequiresTheWorkerMarkerNotJustTheFunction(): void
     {
         // The test bootstrap defines frankenphp_handle_request(), exactly as
         // FrankenPHP classic mode does. Without the marker it is not a worker.
@@ -48,12 +53,14 @@ final class DriverTypeTest extends TestCase
         );
     }
 
-    public function testRoadRunnerIsDetectedOnlyForHttpWorkers(): void
+    #[Test]
+    public function roadRunnerIsDetectedOnlyForHttpWorkers(): void
     {
         self::assertSame(DriverType::RoadRunner, DriverType::autoDetect(new Environment(['RR_MODE' => 'http'])));
     }
 
-    public function testNonHttpRoadRunnerWorkerIsRejected(): void
+    #[Test]
+    public function nonHttpRoadRunnerWorkerIsRejected(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(9401);
@@ -61,14 +68,16 @@ final class DriverTypeTest extends TestCase
         DriverType::autoDetect(new Environment(['RR_MODE' => 'jobs']));
     }
 
-    public function testSwooleIsNeverAutoDetected(): void
+    #[Test]
+    public function swooleIsNeverAutoDetected(): void
     {
         foreach ([[], ['FRANKENPHP_WORKER' => '0']] as $variables) {
             self::assertNotSame(DriverType::Swoole, DriverType::autoDetect(new Environment($variables)));
         }
     }
 
-    public function testOnlyPhpFpmIsNotPersistent(): void
+    #[Test]
+    public function onlyPhpFpmIsNotPersistent(): void
     {
         self::assertFalse(DriverType::PhpFpm->isPersistent());
         self::assertTrue(DriverType::FrankenPhp->isPersistent());
@@ -76,7 +85,8 @@ final class DriverTypeTest extends TestCase
         self::assertTrue(DriverType::Swoole->isPersistent());
     }
 
-    public function testWhitespaceOnlyDriverFallsBackToDetection(): void
+    #[Test]
+    public function whitespaceOnlyDriverFallsBackToDetection(): void
     {
         self::assertSame(
             DriverType::PhpFpm,

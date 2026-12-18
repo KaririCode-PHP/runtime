@@ -15,6 +15,7 @@ use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
 use LogicException;
 use KaririCode\Http\Core\Message\Response;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
 
@@ -35,7 +36,8 @@ final class PhpFpmDriverTest extends TestCase
         $this->driver = new PhpFpmDriver(new RequestSandbox(), $lifecycle, new HttpMessageFactory());
     }
 
-    public function testMetricsAreZeroBeforeServing(): void
+    #[Test]
+    public function metricsAreZeroBeforeServing(): void
     {
         // Regression: v4.0.4 reported one handled request before any request.
         $metrics = $this->driver->metrics();
@@ -45,7 +47,8 @@ final class PhpFpmDriverTest extends TestCase
         self::assertSame(0, $metrics->requestsFailed);
     }
 
-    public function testServesExactlyOneRequest(): void
+    #[Test]
+    public function servesExactlyOneRequest(): void
     {
         $handler = new CallbackHandler(static fn() => new Response(200, '', [], \KaririCode\Http\Core\Message\Stream::fromString('hello')));
 
@@ -62,7 +65,8 @@ final class PhpFpmDriverTest extends TestCase
         );
     }
 
-    public function testFailureAnswersGeneric500AndLogsTheException(): void
+    #[Test]
+    public function failureAnswersGeneric500AndLogsTheException(): void
     {
         $handler = new CallbackHandler(static fn() => throw new LogicException('SELECT * FROM secrets'));
 
@@ -76,7 +80,8 @@ final class PhpFpmDriverTest extends TestCase
         self::assertCount(1, $this->logger->recordsAt(LogLevel::ERROR));
     }
 
-    public function testAvailableWhenPsr7PackagesAreInstalled(): void
+    #[Test]
+    public function availableWhenPsr7PackagesAreInstalled(): void
     {
         self::assertTrue(PhpFpmDriver::isAvailable());
     }

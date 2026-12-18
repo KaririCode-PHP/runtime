@@ -7,42 +7,55 @@ namespace KaririCode\Runtime\Exception;
 use KaririCode\Exception\ContainerException;
 
 // ── Exception: ContainerEntryException ───────────────────────────────
-// A container entry of the wrong type (9420–9429).
+// A container entry of another type (code 9420).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Rejects a container wired with the wrong service: RuntimeFactory asks
- * for WorkerConfig, LoggerInterface and RequestSandbox by their class
- * names, and an entry bound to anything else fails at boot instead of as
- * a TypeError deeper in the runtime.
+ * A container entry that resolved to something other than an instance of
+ * the class it is named after.
  *
- * Preconditions: built only through its named constructor; the identifier
- * is a class name of this package or PSR-3 and the type comes from
- * get_debug_type(), so neither needs quoting.
+ * One final class per failure (KaririCode Specification 4.8.1 §8.4,
+ * ADR-010): a kariricode/contract ContainerFailure failure, code RT_9420
+ * (RtCode::UnexpectedContainerEntry). Its private constructor fixes the
+ * code; each named constructor states one rule.
  *
- * Thread-safety: immutable once built.
+ * Preconditions: built only by its named constructors; a message states
+ * the rule and never repeats a value a client supplied (E-047).
+ *
+ * Thread-safety: an exception, created per failure.
  *
  * Side effects: none.
  *
  * Example:
  *
- *     try {
- *         $runtime = (new RuntimeFactory())($container);
- *     } catch (ContainerEntryException $e) {
- *         $miswired = $e->errorCode === RtCode::UnexpectedContainerEntry;
- *     }
+ *     $factory->create($container);   // the entry of Logger resolved to a string: ContainerEntryException RT_9420
  *
- * References: ADR-004, ADR-008; Spec V4.3.3 §8.4 (ContainerFailure
- * family). ARFA 1.3 P5: coded failures.
+ * References: ADR-004; KaririCode Specification 4.8.1 §8.4; ADR-008,
+ * ADR-010.
  *
- * @see https://github.com/KaririCode-PHP/exception/blob/main/README.md
+ * @see https://github.com/KaririCode-PHP/exception
  *
  * @api
  */
 final class ContainerEntryException extends ContainerException implements RuntimeException
 {
+    /** The container entry, a class name. */
+    public private(set) string $id = '';
+
+    /** What it resolved to, as get_debug_type() names it. */
+    public private(set) string $type = '';
+
+    private function __construct(string $message)
+    {
+        parent::__construct(errorCode: RtCode::UnexpectedContainerEntry, message: $message);
+    }
+
     public static function unexpectedType(string $id, string $type): self
     {
-        return new self(RtCode::UnexpectedContainerEntry, "Container entry {$id} resolved to {$type}, not an instance of that class");
+        $failure = new self('Container entry ' . self::quote($id) . ' resolved to ' . $type . ', not an instance of that class.');
+        $failure->id = $id;
+        $failure->type = $type;
+
+        return $failure;
     }
 }

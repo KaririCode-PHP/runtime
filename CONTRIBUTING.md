@@ -1,15 +1,15 @@
 # Contributing to KaririCode Runtime
 
 Part of the KaririCode Framework. Contributions follow **ARFA 1.3 (Level 1)**
-and the **KaririCode Specification V4.3.3**. A pull request is mergeable only
+and the **KaririCode Specification 4.8.1**. A pull request is mergeable only
 when `composer check` passes.
 
 ## Requirements
 
 - PHP 8.4+ and Composer 2
 - [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.3.1, checked against its published SHA-256; pcov or Xdebug for mutation
-  testing
+  1.9.0, checked against its published SHA-256; pcov or Xdebug for mutation
+  testing; Valgrind for the instruction lane
 - None of the server runtimes: FrankenPHP, RoadRunner and Swoole are
   simulated in the unit tests, and the integration suite drives PHP's
   built-in server
@@ -36,9 +36,10 @@ composer security    # validate, audit of both locks, secret scan
 | Mutation testing | `composer mutation` | MSI ≥ 80 and covered MSI ≥ 80 |
 | Security | `composer security` | valid manifest and lock, no advisories in either lock, no secrets |
 | SBOM | `composer sbom` | CycloneDX 1.5 written to `sbom.cdx.json` |
+| Instruction lane (§13.4) | `composer perf-cachegrind` | `runtime-request` within 1% of `tools/quality/devkit-instructions.json`, in the `opcache` and `jit` modes (ADR-011) |
 
 A surviving mutant is either killed with a test or documented as equivalent
-in the QD-V433 record.
+in the QD-V480 record.
 
 ## Code Standards
 
@@ -55,6 +56,11 @@ in the QD-V433 record.
 5. Drivers are injected; the runtime keeps no registry of them (ADR-001).
 6. A driver change comes with a test through its simulator, and with an
    integration test when PHP's built-in server can show the behaviour.
+7. Each code of `RtCode` has its own final class, with a private constructor
+   and one named constructor per rule, which takes no text from its caller;
+   a rejected value stays out of the message, in a typed property
+   (Specification 4.8.1 §8.4, E-047; ADR-010). `ExceptionShapeTest` checks
+   the shape.
 
 ### Documentation
 

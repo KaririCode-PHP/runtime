@@ -10,11 +10,13 @@ use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
 use KaririCode\Runtime\Tests\Fixture\StatefulService;
 use LogicException;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class RequestSandboxTest extends TestCase
 {
-    public function testRestoresStateMutatedDuringTheRequest(): void
+    #[Test]
+    public function restoresStateMutatedDuringTheRequest(): void
     {
         $sandbox = new RequestSandbox();
         $service = new StatefulService(['tenant' => null]);
@@ -28,7 +30,8 @@ final class RequestSandboxTest extends TestCase
         self::assertSame(1, $sandbox->cyclesCompleted);
     }
 
-    public function testRestoresEveryServiceBeforeReportingFailures(): void
+    #[Test]
+    public function restoresEveryServiceBeforeReportingFailures(): void
     {
         // Regression: v4.0.4 stopped at the first failing restore, leaving
         // later services dirty and skipping the RequestEnd event.
@@ -55,7 +58,8 @@ final class RequestSandboxTest extends TestCase
         self::assertSame(1, $sandbox->cyclesCompleted);
     }
 
-    public function testServiceUnregisteredDuringRequestIsSkipped(): void
+    #[Test]
+    public function serviceUnregisteredDuringRequestIsSkipped(): void
     {
         $sandbox = new RequestSandbox();
         $service = new StatefulService(['x' => 1]);
@@ -68,7 +72,8 @@ final class RequestSandboxTest extends TestCase
         self::assertSame(0, $service->restores);
     }
 
-    public function testServiceIdsIsAComputedView(): void
+    #[Test]
+    public function serviceIdsIsAComputedView(): void
     {
         $sandbox = new RequestSandbox();
         $sandbox->register('a', new StatefulService());
@@ -78,7 +83,8 @@ final class RequestSandboxTest extends TestCase
         self::assertSame(['b'], $sandbox->serviceIds);
     }
 
-    public function testAnUnregisteredServiceDoesNotStopTheOthersFromBeingRestored(): void
+    #[Test]
+    public function anUnregisteredServiceDoesNotStopTheOthersFromBeingRestored(): void
     {
         $sandbox = new RequestSandbox();
         $gone = new StatefulService(['x' => 1]);
@@ -94,7 +100,8 @@ final class RequestSandboxTest extends TestCase
         self::assertSame(['user' => null], $kept->state);
     }
 
-    public function testTheFirstFailureIsThePreviousException(): void
+    #[Test]
+    public function theFirstFailureIsThePreviousException(): void
     {
         $sandbox = new RequestSandbox();
         $first = new LogicException('first');

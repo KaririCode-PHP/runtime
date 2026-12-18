@@ -6,6 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
 Keeps a PSR-15 application booted between requests on FrankenPHP, RoadRunner or Swoole, or runs it on PHP-FPM.
 
@@ -26,6 +27,7 @@ Keeps a PSR-15 application booted between requests on FrankenPHP, RoadRunner or 
 - [Architecture](#architecture)
 - [Ecosystem](#ecosystem)
 - [Errors](#errors)
+- [Upgrading from 5.x](#upgrading-from-5x)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
 - [Development](#development)
@@ -274,26 +276,44 @@ Other components integrate through contracts, not code dependencies: stateful re
 
 ## Errors
 
-Every exception implements `KaririCode\Runtime\Exception\RuntimeException`, carries an `RtCode` case in `$errorCode` (block 9400–9499 of the ecosystem registry) and extends the kariricode/exception base of one family ([ADR-008](docs/adr/ADR-008-exceptions-on-the-family-bases.md)). Messages start with `[RT_<code>]`; a rejected value stays in `$subject`, out of the message.
+Every exception implements `KaririCode\Runtime\Exception\RuntimeException`, carries an `RtCode` case in `$errorCode` (block 9400–9499 of the ecosystem registry) and extends the kariricode/exception base of one family ([ADR-008](docs/adr/ADR-008-exceptions-on-the-family-bases.md)). Each code has its own final class, built only by its named constructors, one per rule ([ADR-010](docs/adr/ADR-010-one-class-per-failure.md)); `ConfigurationException` is the interface of 9400–9411. Messages start with `[RT_<code>]`; a rejected value stays out of the message, in a typed property of its class.
 
-| Code | Exception | Meaning |
-|---|---|---|
-| RT_9400 | `ConfigurationException` | `KARIRICODE_RUNTIME_DRIVER` names no driver |
-| RT_9401 | `ConfigurationException` | driver requirements not met (SAPI marker, extension or package) |
-| RT_9402 | `ConfigurationException` | malformed runtime environment variable |
-| RT_9403 | `ConfigurationException` | kariricode/http missing |
-| RT_9410 | `ConfigurationException` | worker setting out of range |
-| RT_9411 | `ConfigurationException` | malformed listen address |
-| RT_9420 | `ContainerEntryException` | a container entry `RuntimeFactory` reads has the wrong type |
-| RT_9430 | `SandboxException` | request state could not be restored; the worker ends |
+| Code | Exception | Named constructors | Data | Meaning |
+|---|---|---|---|---|
+| RT_9400 | `UnknownDriverException` | `fromEnvironment()` | `$value` | `KARIRICODE_RUNTIME_DRIVER` names no driver |
+| RT_9401 | `DriverUnavailableException` | `frankenPhpWorker()`, `frankenPhpSapi()`, `roadRunnerHttp()`, `roadRunnerNotHttp()`, `swoole()`, `phpFpm()` | `$driver` | driver requirements not met (SAPI marker, extension or package) |
+| RT_9402 | `InvalidEnvironmentValueException` | `notAnInteger()`, `notABoolean()` | `$name`, `$value` | malformed runtime environment variable |
+| RT_9403 | `MissingDependencyException` | `httpMessages()` | `$package` | kariricode/http missing |
+| RT_9410 | `InvalidWorkerSettingException` | `belowOne()`, `negative()` | `$setting`, `$value` | worker setting out of range |
+| RT_9411 | `InvalidListenAddressException` | `unterminatedIpv6()`, `textAfterIpv6()`, `missingHost()`, `portOutOfRange()` | `$listen` | malformed listen address |
+| RT_9420 | `ContainerEntryException` | `unexpectedType()` | `$id`, `$type` | a container entry `RuntimeFactory` reads has the wrong type |
+| RT_9430 | `SandboxException` | `restoreFailed()` | `$serviceIds` | request state could not be restored; the worker ends |
+
+## Upgrading from 5.x
+
+6.0.0 gives each failure its own final class (ADR-010). The codes and the families keep their values.
+
+| 5.x | 6.0 |
+|---|---|
+| `ConfigurationException::unknownDriver($value)` | `UnknownDriverException::fromEnvironment($value)` |
+| `ConfigurationException::driverUnavailable($driver, $requirement)` | `DriverUnavailableException::frankenPhpWorker()`, `frankenPhpSapi()`, `roadRunnerHttp()`, `roadRunnerNotHttp()`, `swoole()`, `phpFpm()` |
+| `ConfigurationException::invalidEnvironmentValue($name, $value, $expected)` | `InvalidEnvironmentValueException::notAnInteger($name, $value)`, `notABoolean($name, $value)` |
+| `ConfigurationException::missingDependency($package, $purpose)` | `MissingDependencyException::httpMessages()` |
+| `ConfigurationException::invalidWorkerSetting($setting, $expected, $value)` | `InvalidWorkerSettingException::belowOne($setting, $value)`, `negative($setting, $value)` |
+| `ConfigurationException::invalidListenAddress($reason, $listen)` | `InvalidListenAddressException::unterminatedIpv6($listen)`, `textAfterIpv6($listen)`, `missingHost($listen)`, `portOutOfRange($listen)` |
+
+- `ConfigurationException` is an interface now, so a `catch` of it keeps working.
+- `$subject` is gone: read `$value`, `$listen`, `$setting` or `$name` on the class.
+- The message of `ContainerEntryException` quotes the container entry; `$id` and `$type` hold the entry and what it resolved to.
+- Messages end with a full stop.
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.6.0 |
+| KaririCode Specification | 4.8.1 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | RT 9400–9499 |
@@ -303,11 +323,11 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 27 public types tagged `@api` are covered: within 5.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 33 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
-The gates of KaririCode Specification 4.6.0 §29.1 run through KaririCode Devkit with the configs committed here ([ADR-007](docs/adr/ADR-007-toolchain-through-kcode.md)):
+The gates of KaririCode Specification 4.8.1 §29.1 run through KaririCode Devkit 1.9.0 with the configs committed here ([ADR-007](docs/adr/ADR-007-toolchain-through-kcode.md)):
 
 ```bash
 composer install && kcode init   # the runtime, then the toolchain pinned in devkit.php
@@ -316,14 +336,16 @@ composer test                    # unit, integration (PHP's built-in server) and
 composer mutation                # Infection: MSI ≥ 80
 composer security                # validate, audit of both locks, secret scan
 composer sbom                    # CycloneDX 1.5
+composer perf-cachegrind         # the instruction lane of §13.4, under Valgrind (ADR-011)
 ```
 
-The measured results and open items are in [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md), and the judgment calls of 4.0 in [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md); the threat model in [SECURITY.md](SECURITY.md); how to contribute in [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions: [ADR-001](docs/adr/ADR-001-driver-abstraction.md) to [ADR-009](docs/adr/ADR-009-the-error-handler.md). Full specification and errata: [SPEC-001](docs/spec/SPEC-001-runtime-v4.md). Changes: [CHANGELOG](CHANGELOG.md).
+The measured results and open items are in [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md), and the judgment calls of 4.0 in [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md); the threat model in [SECURITY.md](SECURITY.md); how to contribute in [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions: [ADR-001](docs/adr/ADR-001-driver-abstraction.md) to [ADR-011](docs/adr/ADR-011-the-request-lane.md). Full specification and errata: [SPEC-001](docs/spec/SPEC-001-runtime-v4.md). Changes: [CHANGELOG](CHANGELOG.md).
 
 ## Documentation
 
 - [SPEC-001 — KaririCode\Runtime](docs/spec/SPEC-001-runtime-v4.md)
-- [Architecture decision records](docs/adr) (9)
+- [Architecture decision records](docs/adr) (11)
+- [QD-V480-COMPLIANCE: kariricode/runtime](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/runtime](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/runtime 4.0.5](docs/quality/QD-V433-COMPLIANCE.md)
 

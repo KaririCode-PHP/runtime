@@ -2,6 +2,50 @@
 
 All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed / Fixed. Errata IDs refer to [SPEC-001 §16](docs/spec/SPEC-001-runtime-v4.md).
 
+## [6.0.0] — 2026-12-18
+
+Conformance with KaririCode Specification 4.8.1: each failure has its own
+final class, and an instruction lane keeps the work of each request. The
+drivers, the request cycle and the sandbox behave as before.
+
+### Changed
+
+- **Breaking:** one final class per code (§8.4, E-073, E-074; ADR-010):
+  `UnknownDriverException`, `DriverUnavailableException`,
+  `InvalidEnvironmentValueException`, `MissingDependencyException`,
+  `InvalidWorkerSettingException` and `InvalidListenAddressException` take
+  the six codes `ConfigurationException` carried, built by named
+  constructors that take no text from their callers.
+  `ConfigurationException` becomes the interface of 9400–9411, so a `catch`
+  of it keeps working. The README's "Upgrading from 5.x" maps every 5.x
+  named constructor.
+- **Breaking:** `$subject` is gone; a rejected value is a typed property of
+  its class (`$value`, `$setting`, `$listen`, `$name`), outside the message
+  (E-047).
+- `ContainerEntryException` quotes the container entry in its message and
+  keeps it and what it resolved to in `$id` and `$type`.
+- Messages end with a full stop.
+- The inline override of `src/` names the tool limitation it works around
+  (E-077).
+- Tests carry `#[Test]` and no `test` prefix (§19.8).
+- The tests run against kariricode/http ^6.0.
+- Declares KaririCode Specification 4.8.1; the toolchain is kcode 1.9.0.
+- The lock moves to kariricode/contract 2.17.1, kariricode/exception 2.2.1,
+  kariricode/http 6.0.1 and kariricode/router 6.0.1.
+
+### Added
+
+- An instruction lane (§13.4, E-078; ADR-011): `runtime-request` serves 100
+  requests the way the Swoole driver does, through `fromSwoole()`, a
+  `RequestCycle` with four sandboxed services and two lifecycle hooks, and
+  a JSON response, in the `opcache` and `jit` modes against
+  `tools/quality/devkit-instructions.json` with a tolerance of 1%, through
+  `composer perf-cachegrind`.
+- `tests/Conformance/ExceptionShapeTest.php` and `TestNamesTest.php` keep
+  the exceptions to §8.4 and the test names to §19.8 on every run;
+  `tests/Unit/Exception/NamedConstructorsTest.php` checks the code, the
+  family, the message and the data of every named constructor.
+
 ## [5.0.0] — 2026-12-17
 
 The folders of `src/` follow the project structure of the KaririCode

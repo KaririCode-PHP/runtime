@@ -33,8 +33,8 @@ use KaririCode\Exception\ErrorCode;
  *         $logger->critical($e->getMessage(), ['code' => $e->errorCode->value]);
  *     }
  *
- * References: ADR-008; Spec V4.3.3 §8.4. ARFA 1.3 P5: one catch point,
- * coded failures.
+ * References: ADR-008, ADR-010; KaririCode Specification 4.8.1 §8.4. ARFA
+ * 1.3 P5: one catch point, coded failures.
  *
  * @see https://github.com/KaririCode-PHP/exception/blob/main/README.md
  *

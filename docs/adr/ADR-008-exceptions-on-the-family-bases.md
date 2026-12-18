@@ -93,3 +93,10 @@ with the codes moved by +300.
 - KaririCode Specification V4.3.3 §8.4; errata E-047.
 - kariricode/exception 2.0: CODE-BLOCKS.md, `ConfigurationException`, `ContainerException`, `RuntimeException`.
 - kariricode/i18n ADR-I18N-008.
+
+## Amendment — 6.0.0 (2026-12-18)
+
+ADR-010 gives each code its own final class: `ConfigurationException`
+becomes the interface of 9400 to 9411, and the rejected value moves from
+`$subject` to a typed property of each class. The block, its codes and the
+families stay as this record decided.

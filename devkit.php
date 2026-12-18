@@ -18,4 +18,14 @@ return [
         'infection/infection' => '0.35.5',
         'tomasvotruba/cognitive-complexity' => '1.2.0',
     ],
+    // §13.4 (E-078): the runtime is on the request path of every request a
+    // worker serves; the lane keeps the work it adds to each one (ADR-011).
+    'performance' => [
+        'benchmarks' => [
+            'runtime-request' => ['script' => 'tools/quality/lane-request.php'],
+        ],
+        'modes' => ['opcache', 'jit'],
+        'tolerance' => 0.01,
+        'instruction_baseline' => 'tools/quality/devkit-instructions.json',
+    ],
 ];

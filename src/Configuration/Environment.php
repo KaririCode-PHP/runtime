@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Configuration;
 
-use KaririCode\Runtime\Exception\ConfigurationException;
+use KaririCode\Runtime\Exception\InvalidEnvironmentValueException;
 
 // ── Environment ──────────────────────────────────────────────────────
 // Single source of truth for environment lookups used by the runtime.
@@ -89,7 +89,7 @@ final readonly class Environment
         }
 
         return filter_var(value: trim($value), filter: FILTER_VALIDATE_INT, options: FILTER_NULL_ON_FAILURE)
-            ?? throw ConfigurationException::invalidEnvironmentValue(name: $name, value: $value, expected: 'an integer');
+            ?? throw InvalidEnvironmentValueException::notAnInteger(name: $name, value: $value);
     }
 
     public function boolean(string $name, bool $default): bool
@@ -101,10 +101,6 @@ final readonly class Environment
         }
 
         return filter_var(value: trim($value), filter: FILTER_VALIDATE_BOOLEAN, options: FILTER_NULL_ON_FAILURE)
-            ?? throw ConfigurationException::invalidEnvironmentValue(
-                name: $name,
-                value: $value,
-                expected: 'a boolean (true/false, 1/0, on/off, yes/no)',
-            );
+            ?? throw InvalidEnvironmentValueException::notABoolean(name: $name, value: $value);
     }
 }

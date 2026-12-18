@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Package | `kariricode/runtime` |
-| Version | 4.1.0 |
+| Version | 6.0.0 |
 | Architecture | ARFA 1.3 — **Level 1 (Structural)**: P1, P4, P5 |
-| Code quality | KaririCode Specification V4.3.3 ([QD-V433-COMPLIANCE](../quality/QD-V433-COMPLIANCE.md)) |
+| Code quality | KaririCode Specification 4.8.1 ([QD-V480-COMPLIANCE](../quality/QD-V480-COMPLIANCE.md)) |
 | Error codes | RT 9400–9499 (`RtCode`, kariricode/exception) |
 | PHP | ^8.4 |
 | Runtime dependencies | PSR (container, http-message, http-server-handler, log), kariricode/contract (DI ports, the error-handling port), kariricode/exception (family bases) |
@@ -81,18 +81,18 @@ Worker count for other runtimes is configured in the server: Caddyfile `worker {
 
 ## 7. Error Model
 
-| Code | Factory | Thrown by | Reaches client |
+| Code | Named constructors | Thrown by | Reaches client |
 |---|---|---|---|
-| RT_9400 | `ConfigurationException::unknownDriver` | `DriverType::fromEnvironment()` | no (boot) |
-| RT_9401 | `ConfigurationException::driverUnavailable` | `Runtime::boot()`, `DriverType::autoDetect()` (non-HTTP `RR_MODE`), drivers used outside their SAPI | no (boot) |
-| RT_9402 | `ConfigurationException::invalidEnvironmentValue` | `Environment::integer()` / `boolean()` | no (boot) |
-| RT_9403 | `ConfigurationException::missingDependency` | `HttpMessageFactory` without kariricode/http | no (boot) |
-| RT_9410 | `ConfigurationException::invalidWorkerSetting` | `WorkerConfig` constructor | no (boot) |
-| RT_9411 | `ConfigurationException::invalidListenAddress` | `ListenAddress::fromString()` | no (boot) |
+| RT_9400 | `UnknownDriverException::fromEnvironment` | `DriverType::fromEnvironment()` | no (boot) |
+| RT_9401 | `DriverUnavailableException::frankenPhpWorker`, `frankenPhpSapi`, `roadRunnerHttp`, `roadRunnerNotHttp`, `swoole`, `phpFpm` | `Runtime::boot()`, `DriverType::autoDetect()` (non-HTTP `RR_MODE`), drivers used outside their SAPI | no (boot) |
+| RT_9402 | `InvalidEnvironmentValueException::notAnInteger`, `notABoolean` | `Environment::integer()` / `boolean()` | no (boot) |
+| RT_9403 | `MissingDependencyException::httpMessages` | `HttpMessageFactory` without kariricode/http | no (boot) |
+| RT_9410 | `InvalidWorkerSettingException::belowOne`, `negative` | `WorkerConfig` constructor | no (boot) |
+| RT_9411 | `InvalidListenAddressException::unterminatedIpv6`, `textAfterIpv6`, `missingHost`, `portOutOfRange` | `ListenAddress::fromString()` | no (boot) |
 | RT_9420 | `ContainerEntryException::unexpectedType` | `RuntimeFactory` | no (boot) |
 | RT_9430 | `SandboxException::restoreFailed` | `RequestSandbox::after()` | no (ends the worker) |
 
-Every exception implements the marker `RuntimeException` and extends the kariricode/exception base of one family: Configuration (`ConfigurationException`, an `InvalidArgumentException`), ContainerFailure (`ContainerEntryException`) and Runtime (`SandboxException`). Rejected values stay in `ConfigurationException::$subject` (E-047; ADR-008).
+Every exception implements the marker `RuntimeException` and extends the kariricode/exception base of one family: Configuration (the six classes of 9400–9411, which implement the interface `ConfigurationException`), ContainerFailure (`ContainerEntryException`) and Runtime (`SandboxException`). Each code has its own final class, built only by its named constructors, one per rule (ADR-010). A rejected value stays out of the message, in a typed property of its class (E-047; ADR-008, ADR-010).
 
 With an error handler (4.1.0, ADR-009), what the runtime does not catch is the net's: `run()` installs it, so a PHP error that `error_reporting()` lets through is thrown as an `ErrorException` where it happens, and the request bracket answers it like any other failure; a fatal error and a Throwable that leaves the driver's loop are reported and answered by the net. A failed request is reported through the net once, under its correlation ID; the generic 500 does not carry the ID.
 
@@ -221,14 +221,14 @@ The last column is the QD-V433 record; CI confirms it on PHP 8.4 and, with the l
 | `src/Contract` | 3 | RuntimeDriver, Sandboxable, WorkerLifecycleHook |
 | `src/Core/Driver` | 4 | FrankenPhpDriver, PhpFpmDriver, RoadRunnerDriver, SwooleDriver |
 | `src/Enum` | 3 | DriverType, RecycleReason, WorkerEvent |
-| `src/Exception` | 5 | RtCode, RuntimeException (marker), ConfigurationException, ContainerEntryException, SandboxException |
+| `src/Exception` | 11 | RtCode, RuntimeException (marker), ConfigurationException (interface), UnknownDriverException, DriverUnavailableException, InvalidEnvironmentValueException, MissingDependencyException, InvalidWorkerSettingException, InvalidListenAddressException, ContainerEntryException, SandboxException |
 | `src/Core/Http` | 1 | HttpMessageFactory |
 | `src/Core/Lifecycle` | 2 | RequestCycle, WorkerLifecycle |
 | `src/Provider` | 2 | RuntimeFactory, RuntimeServiceProvider |
 | `src/Core/Sandbox` | 2 | RequestSandbox, SandboxSnapshot |
 | `src/ValueObject` | 3 | ListenAddress, RuntimeResult, WorkerConfig |
 | `src` | 1 | Runtime |
-| **src total** | **27** | 2,741 lines |
+| **src total** | **33** | 2,741 lines |
 | `tests` | 33 | Unit (18), Integration (1 + front controller), Conformance (2), fixtures, SAPI seams, bootstrap |
 | `docs` | 10 | ADR-001–008, SPEC-001, QD-V433-COMPLIANCE |
 | root | 17 | README, CHANGELOG, CONTRIBUTING, SECURITY, LICENSE, composer.json, composer.lock, devkit.php, phpunit.xml.dist, phpstan.neon, psalm.xml, infection.json5, .php-cs-fixer.dist.php, .gitignore, .gitattributes, `.github/workflows/ci.yml`, `tools/` (complexity, SBOM, secret scan) |

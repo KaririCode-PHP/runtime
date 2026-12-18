@@ -50,7 +50,17 @@ final class ArfaConformanceTest extends TestCase
     private const array BACKED_ENUMS = ['Enum/DriverType.php', 'Enum/WorkerEvent.php', 'Exception/RtCode.php'];
 
     /** The concrete exceptions of the package, each built by named constructors only. */
-    private const array EXCEPTIONS = ['ConfigurationException', 'ContainerEntryException', 'SandboxException'];
+    /** One final class per code (§8.4, ADR-010); ConfigurationException is the interface of 9400–9411. */
+    private const array EXCEPTIONS = [
+        'ContainerEntryException',
+        'DriverUnavailableException',
+        'InvalidEnvironmentValueException',
+        'InvalidListenAddressException',
+        'InvalidWorkerSettingException',
+        'MissingDependencyException',
+        'SandboxException',
+        'UnknownDriverException',
+    ];
 
     /** Where PSR-7 and PSR-15 types may appear: the transport side of ARFA 1.3 P4. */
     private const string HTTP_SIDE = '#^(Core/Driver/|Core/Http/|Contract/RuntimeDriver\.php\z|Runtime\.php\z)#';
@@ -396,7 +406,7 @@ final class ArfaConformanceTest extends TestCase
         $composer = self::composer();
 
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.6.0', 'error-code-range' => 'RT 9400–9499'],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.8.1', 'error-code-range' => 'RT 9400–9499'],
             self::at($composer, 'extra', 'kariricode'),
             'Spec V4.3.3 E-044 and gate G4',
         );
@@ -459,7 +469,7 @@ final class ArfaConformanceTest extends TestCase
     public function documentationFollowsTheCanonicalLayout(): void
     {
         $adrs = self::glob('/docs/adr/ADR-*.md');
-        self::assertCount(9, $adrs);
+        self::assertCount(11, $adrs);
 
         foreach ($adrs as $path) {
             $adr = (string) file_get_contents($path);

@@ -14,6 +14,7 @@ use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
 use KaririCode\Runtime\Tests\Fixture\StatefulService;
 use LogicException;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
 use RuntimeException;
@@ -38,7 +39,8 @@ final class RequestCycleTest extends TestCase
         $this->cycle = new RequestCycle($this->sandbox, $lifecycle);
     }
 
-    public function testSuccessfulRequestIsBracketedAndCounted(): void
+    #[Test]
+    public function successfulRequestIsBracketedAndCounted(): void
     {
         $service = new StatefulService(['user' => null]);
         $this->sandbox->register('auth', $service);
@@ -58,7 +60,8 @@ final class RequestCycleTest extends TestCase
         self::assertSame(0, $this->cycle->requestsFailed);
     }
 
-    public function testFailedRequestIsLoggedAnsweredAndStillIsolated(): void
+    #[Test]
+    public function failedRequestIsLoggedAnsweredAndStillIsolated(): void
     {
         $service = new StatefulService(['user' => null]);
         $this->sandbox->register('auth', $service);
@@ -82,7 +85,8 @@ final class RequestCycleTest extends TestCase
         self::assertCount(1, $this->logger->recordsAt(LogLevel::ERROR));
     }
 
-    public function testFailedRequestsCountTowardServedRequests(): void
+    #[Test]
+    public function failedRequestsCountTowardServedRequests(): void
     {
         // Regression: v4.0.4 counted only successes toward maxRequests.
         $this->cycle->run(static function (): void {}, static function (): void {});
@@ -91,7 +95,8 @@ final class RequestCycleTest extends TestCase
         self::assertSame(2, $this->cycle->requestsServed);
     }
 
-    public function testMetricsAverageCoversEveryServedRequest(): void
+    #[Test]
+    public function metricsAverageCoversEveryServedRequest(): void
     {
         $this->cycle->run(static fn() => usleep(2000), static function (): void {});
         $this->cycle->run(static fn() => throw new LogicException(), static function (): void {});
@@ -104,7 +109,8 @@ final class RequestCycleTest extends TestCase
         self::assertLessThan(2.5 * 1000, $metrics->avgRequestMs, 'average must be per served request');
     }
 
-    public function testRequestEndIsEmittedEvenWhenRestoreFails(): void
+    #[Test]
+    public function requestEndIsEmittedEvenWhenRestoreFails(): void
     {
         $this->sandbox->register('broken', new StatefulService([], failOnRestore: true));
 
@@ -118,7 +124,8 @@ final class RequestCycleTest extends TestCase
         self::assertSame(1, $this->hook->count(WorkerEvent::RequestEnd));
     }
 
-    public function testMetricsBeforeAnyRequest(): void
+    #[Test]
+    public function metricsBeforeAnyRequest(): void
     {
         $metrics = $this->cycle->metrics(DriverType::PhpFpm);
 
@@ -127,7 +134,8 @@ final class RequestCycleTest extends TestCase
         self::assertLessThan(60.0, $metrics->uptimeSeconds);
     }
 
-    public function testTheAverageAccumulatesEveryRequest(): void
+    #[Test]
+    public function theAverageAccumulatesEveryRequest(): void
     {
         $this->cycle->run(static fn() => usleep(20_000), static function (): void {});
         $this->cycle->run(static function (): void {}, static function (): void {});
@@ -136,7 +144,8 @@ final class RequestCycleTest extends TestCase
         self::assertGreaterThanOrEqual(9.0, $this->cycle->metrics(DriverType::PhpFpm)->avgRequestMs);
     }
 
-    public function testAFailingErrorResponseStillRestoresAndEndsTheRequest(): void
+    #[Test]
+    public function aFailingErrorResponseStillRestoresAndEndsTheRequest(): void
     {
         $service = new StatefulService(['user' => null]);
         $this->sandbox->register('auth', $service);

@@ -7,11 +7,13 @@ namespace KaririCode\Runtime\Tests\Unit\Configuration;
 use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Exception\ConfigurationException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
 final class EnvironmentTest extends TestCase
 {
-    public function testExplicitMapIgnoresProcessEnvironment(): void
+    #[Test]
+    public function explicitMapIgnoresProcessEnvironment(): void
     {
         $_SERVER['KC_ENV_TEST'] = 'from-process';
 
@@ -23,7 +25,8 @@ final class EnvironmentTest extends TestCase
         }
     }
 
-    public function testProcessEnvironmentFallsBackToServerSuperglobal(): void
+    #[Test]
+    public function processEnvironmentFallsBackToServerSuperglobal(): void
     {
         $_SERVER['KC_ENV_TEST'] = 'server-value';
 
@@ -34,7 +37,8 @@ final class EnvironmentTest extends TestCase
         }
     }
 
-    public function testIsEnabledUsesPhpTruthiness(): void
+    #[Test]
+    public function isEnabledUsesPhpTruthiness(): void
     {
         $env = new Environment(['ONE' => '1', 'WORD' => 'true', 'ZERO' => '0', 'EMPTY' => '']);
 
@@ -45,7 +49,8 @@ final class EnvironmentTest extends TestCase
         self::assertFalse($env->isEnabled('MISSING'));
     }
 
-    public function testIntegerParsesTrimmedValuesAndDefaultsWhenBlank(): void
+    #[Test]
+    public function integerParsesTrimmedValuesAndDefaultsWhenBlank(): void
     {
         $env = new Environment(['N' => ' 42 ', 'BLANK' => '  ']);
 
@@ -54,7 +59,8 @@ final class EnvironmentTest extends TestCase
         self::assertSame(7, $env->integer('MISSING', 7));
     }
 
-    public function testMalformedIntegerIsRejectedInsteadOfBecomingZero(): void
+    #[Test]
+    public function malformedIntegerIsRejectedInsteadOfBecomingZero(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(9402);
@@ -78,12 +84,14 @@ final class EnvironmentTest extends TestCase
     }
 
     #[DataProvider('booleanSpellings')]
-    public function testBooleanAcceptsCommonSpellings(string $value, bool $expected): void
+    #[Test]
+    public function booleanAcceptsCommonSpellings(string $value, bool $expected): void
     {
         self::assertSame($expected, new Environment(['FLAG' => $value])->boolean('FLAG', !$expected));
     }
 
-    public function testMalformedBooleanIsRejected(): void
+    #[Test]
+    public function malformedBooleanIsRejected(): void
     {
         $this->expectException(ConfigurationException::class);
         $this->expectExceptionCode(9402);
@@ -91,7 +99,8 @@ final class EnvironmentTest extends TestCase
         new Environment(['KARIRICODE_HTTP2' => 'maybe'])->boolean('KARIRICODE_HTTP2', true);
     }
 
-    public function testProcessEnvironmentPrefersEnvOverServer(): void
+    #[Test]
+    public function processEnvironmentPrefersEnvOverServer(): void
     {
         $_ENV['KARIRICODE_TEST_ORDER'] = 'env';
         $_SERVER['KARIRICODE_TEST_ORDER'] = 'server';
@@ -103,7 +112,8 @@ final class EnvironmentTest extends TestCase
         }
     }
 
-    public function testBooleanDefaultsWhenUnsetOrBlank(): void
+    #[Test]
+    public function booleanDefaultsWhenUnsetOrBlank(): void
     {
         $environment = new Environment(['KARIRICODE_HTTP2' => '   ']);
 
@@ -112,7 +122,8 @@ final class EnvironmentTest extends TestCase
         self::assertTrue($environment->boolean('KARIRICODE_HTTP2', true), 'blank is unset, not "false"');
     }
 
-    public function testValuesAreTrimmedIncludingNulBytes(): void
+    #[Test]
+    public function valuesAreTrimmedIncludingNulBytes(): void
     {
         // trim() also strips NUL, which filter_var() alone keeps.
         $environment = new Environment(['KARIRICODE_MAX_REQUESTS' => " 42\0", 'KARIRICODE_HTTP2' => " yes\0"]);

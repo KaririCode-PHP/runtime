@@ -12,12 +12,14 @@ use KaririCode\Runtime\Tests\Fixture\RecordingErrorHandler;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
 use LogicException;
+use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
 
 final class WorkerLifecycleTest extends TestCase
 {
-    public function testEmitReachesEveryHook(): void
+    #[Test]
+    public function emitReachesEveryHook(): void
     {
         $lifecycle = new WorkerLifecycle();
         $first = new RecordingHook();
@@ -31,7 +33,8 @@ final class WorkerLifecycleTest extends TestCase
         self::assertSame([WorkerEvent::Started], $second->events);
     }
 
-    public function testFailingHookIsLoggedAndDoesNotStopOthers(): void
+    #[Test]
+    public function failingHookIsLoggedAndDoesNotStopOthers(): void
     {
         $logger = new RecordingLogger();
         $lifecycle = new WorkerLifecycle($logger);
@@ -56,7 +59,8 @@ final class WorkerLifecycleTest extends TestCase
         self::assertSame('worker.request_begin', $errors[0]['context']['event']);
     }
 
-    public function testRequestFailedLogsTheExceptionUnderThePsr3Key(): void
+    #[Test]
+    public function requestFailedLogsTheExceptionUnderThePsr3Key(): void
     {
         // Regression: v4.0.4 swallowed request exceptions entirely.
         $logger = new RecordingLogger();
@@ -73,7 +77,8 @@ final class WorkerLifecycleTest extends TestCase
         self::assertSame([WorkerEvent::RequestFailed], $hook->events);
     }
 
-    public function testWithAnErrorHandlerAFailedRequestIsReportedThroughItInsteadOfLogged(): void
+    #[Test]
+    public function withAnErrorHandlerAFailedRequestIsReportedThroughItInsteadOfLogged(): void
     {
         $logger = new RecordingLogger();
         $hook = new RecordingHook();
@@ -91,7 +96,8 @@ final class WorkerLifecycleTest extends TestCase
         self::assertSame(0, $errors->installations, 'the runtime installs it, not the lifecycle');
     }
 
-    public function testAnErrorHandlerLeavesRejectedRequestsAndHookFailuresToTheLogger(): void
+    #[Test]
+    public function anErrorHandlerLeavesRejectedRequestsAndHookFailuresToTheLogger(): void
     {
         $logger = new RecordingLogger();
         $errors = new RecordingErrorHandler();
@@ -112,7 +118,8 @@ final class WorkerLifecycleTest extends TestCase
         self::assertCount(1, $logger->recordsAt(LogLevel::ERROR));
     }
 
-    public function testMemoryRecycleEmitsMemoryLimitExceeded(): void
+    #[Test]
+    public function memoryRecycleEmitsMemoryLimitExceeded(): void
     {
         $logger = new RecordingLogger();
         $hook = new RecordingHook();
@@ -126,7 +133,8 @@ final class WorkerLifecycleTest extends TestCase
         self::assertCount(2, $logger->recordsAt(LogLevel::INFO));
     }
 
-    public function testUptimeIsMonotonic(): void
+    #[Test]
+    public function uptimeIsMonotonic(): void
     {
         $lifecycle = new WorkerLifecycle();
         $first = $lifecycle->uptimeSeconds();
@@ -134,7 +142,8 @@ final class WorkerLifecycleTest extends TestCase
         self::assertGreaterThanOrEqual($first, $lifecycle->uptimeSeconds());
     }
 
-    public function testEveryEventIsLoggedAtDebugWithItsLabelAndUptime(): void
+    #[Test]
+    public function everyEventIsLoggedAtDebugWithItsLabelAndUptime(): void
     {
         $logger = new RecordingLogger();
 
@@ -146,7 +155,8 @@ final class WorkerLifecycleTest extends TestCase
         self::assertIsFloat($debug[0]['context']['uptime']);
     }
 
-    public function testRejectedRequestLogsTheExceptionUnderThePsr3Key(): void
+    #[Test]
+    public function rejectedRequestLogsTheExceptionUnderThePsr3Key(): void
     {
         $logger = new RecordingLogger();
         $malformed = new LogicException('bad frame');
@@ -158,7 +168,8 @@ final class WorkerLifecycleTest extends TestCase
         self::assertSame($malformed, $warnings[0]['context']['exception']);
     }
 
-    public function testRecyclingLogsTheReasonMemoryAndUptime(): void
+    #[Test]
+    public function recyclingLogsTheReasonMemoryAndUptime(): void
     {
         $logger = new RecordingLogger();
 
@@ -171,7 +182,8 @@ final class WorkerLifecycleTest extends TestCase
         self::assertIsFloat($info[0]['context']['uptime']);
     }
 
-    public function testUptimeCountsSecondsSinceCreation(): void
+    #[Test]
+    public function uptimeCountsSecondsSinceCreation(): void
     {
         $lifecycle = new WorkerLifecycle();
         usleep(10_000);

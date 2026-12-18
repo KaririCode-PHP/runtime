@@ -8,6 +8,7 @@ use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Enum\RecycleReason;
 use KaririCode\Runtime\Exception\ConfigurationException;
+use KaririCode\Runtime\Exception\InvalidWorkerSettingException;
 
 // ── WorkerConfig ─────────────────────────────────────────────────────
 // Immutable worker settings. Each field states which driver honours it;
@@ -72,15 +73,15 @@ final readonly class WorkerConfig
         public int $memoryLimitMb = 0,
     ) {
         if ($workers < 1) {
-            throw ConfigurationException::invalidWorkerSetting(setting: 'workers', expected: 'at least 1', value: $workers);
+            throw InvalidWorkerSettingException::belowOne(setting: 'workers', value: $workers);
         }
 
         if ($maxRequests < 0) {
-            throw ConfigurationException::invalidWorkerSetting(setting: 'maxRequests', expected: '0 or more', value: $maxRequests);
+            throw InvalidWorkerSettingException::negative(setting: 'maxRequests', value: $maxRequests);
         }
 
         if ($memoryLimitMb < 0) {
-            throw ConfigurationException::invalidWorkerSetting(setting: 'memoryLimitMb', expected: '0 or more', value: $memoryLimitMb);
+            throw InvalidWorkerSettingException::negative(setting: 'memoryLimitMb', value: $memoryLimitMb);
         }
 
         ListenAddress::fromString($listen);

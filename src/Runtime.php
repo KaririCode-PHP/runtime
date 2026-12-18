@@ -12,11 +12,12 @@ use KaririCode\Runtime\Core\Driver\FrankenPhpDriver;
 use KaririCode\Runtime\Core\Driver\PhpFpmDriver;
 use KaririCode\Runtime\Core\Driver\RoadRunnerDriver;
 use KaririCode\Runtime\Core\Driver\SwooleDriver;
-use KaririCode\Runtime\Enum\DriverType;
-use KaririCode\Runtime\Exception\ConfigurationException;
 use KaririCode\Runtime\Core\Http\HttpMessageFactory;
 use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
 use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Enum\DriverType;
+use KaririCode\Runtime\Exception\ConfigurationException;
+use KaririCode\Runtime\Exception\DriverUnavailableException;
 use KaririCode\Runtime\ValueObject\RuntimeResult;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use Psr\Http\Server\RequestHandlerInterface;
@@ -167,7 +168,12 @@ final class Runtime
         };
 
         if (!$isAvailable) {
-            throw ConfigurationException::driverUnavailable($type->value, self::requirements($type));
+            throw match ($type) {
+                DriverType::FrankenPhp => DriverUnavailableException::frankenPhpWorker(),
+                DriverType::RoadRunner => DriverUnavailableException::roadRunnerHttp(),
+                DriverType::Swoole => DriverUnavailableException::swoole(),
+                DriverType::PhpFpm => DriverUnavailableException::phpFpm(),
+            };
         }
 
         $messageFactory = new HttpMessageFactory();
@@ -180,13 +186,4 @@ final class Runtime
         };
     }
 
-    private static function requirements(DriverType $type): string
-    {
-        return match ($type) {
-            DriverType::FrankenPhp => 'FrankenPHP worker mode (FRANKENPHP_WORKER) plus kariricode/http',
-            DriverType::RoadRunner => 'RR_MODE=http (set by RoadRunner) plus spiral/roadrunner-http and kariricode/http',
-            DriverType::Swoole => 'ext-swoole or ext-openswoole plus kariricode/http',
-            DriverType::PhpFpm => 'kariricode/http',
-        };
-    }
 }

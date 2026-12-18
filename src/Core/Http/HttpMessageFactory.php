@@ -4,11 +4,12 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Core\Http;
 
-use KaririCode\Runtime\Exception\ConfigurationException;
 use KaririCode\Http\Core\Factory\HttpFactory;
 use KaririCode\Http\Core\Message\ServerRequest;
 use KaririCode\Http\Core\Message\Stream;
 use KaririCode\Http\Core\Message\UploadedFile;
+use KaririCode\Runtime\Exception\ConfigurationException;
+use KaririCode\Runtime\Exception\MissingDependencyException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
@@ -80,7 +81,7 @@ final class HttpMessageFactory
     public function __construct()
     {
         if (!self::isAvailable()) {
-            throw ConfigurationException::missingDependency('kariricode/http', 'PSR-7 messages');
+            throw MissingDependencyException::httpMessages();
         }
 
         $this->psr17 = new HttpFactory();
@@ -149,7 +150,7 @@ final class HttpMessageFactory
             + array_change_key_case($server, CASE_UPPER);
 
         $request = ServerRequest::fromServer($serverParams, Stream::fromString($body));
-        /** @var mixed $queryString */
+        /** @var mixed $queryString Psalm reports a mixed assignment that no @var declares (E-077); a server parameter can hold anything. */
         $queryString = $serverParams['QUERY_STRING'] ?? null;
 
         if (is_string($queryString) && $queryString !== '' && $request->getUri()->getQuery() === '') {

@@ -6,6 +6,8 @@ namespace KaririCode\Runtime\Enum;
 
 use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Exception\ConfigurationException;
+use KaririCode\Runtime\Exception\DriverUnavailableException;
+use KaririCode\Runtime\Exception\UnknownDriverException;
 
 // ── DriverType ───────────────────────────────────────────────────────
 // Identifies the worker runtime.
@@ -73,7 +75,7 @@ enum DriverType: string
         }
 
         return self::tryFrom(strtolower(trim($value)))
-            ?? throw ConfigurationException::unknownDriver($value);
+            ?? throw UnknownDriverException::fromEnvironment($value);
     }
 
     /**
@@ -90,10 +92,7 @@ enum DriverType: string
         if ($roadRunnerMode !== null) {
             return $roadRunnerMode === 'http'
                 ? self::RoadRunner
-                : throw ConfigurationException::driverUnavailable(
-                    self::RoadRunner->value,
-                    'an HTTP worker (RR_MODE=http); this runtime serves the http plugin only',
-                );
+                : throw DriverUnavailableException::roadRunnerNotHttp();
         }
 
         return self::PhpFpm;
