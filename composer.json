@@ -99,7 +99,10 @@
                 "level": 2
             },
             "spec": "4.8.1",
-            "error-code-range": "RT 9400–9499"
+            "error-code-range": "RT 9400–9499",
+            "providers": [
+                "KaririCode\\Runtime\\Provider\\RuntimeServiceProvider"
+            ]
         },
         "branch-alias": {
             "dev-main": "6.x-dev"
