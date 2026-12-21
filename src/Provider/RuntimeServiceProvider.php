@@ -7,6 +7,8 @@ namespace KaririCode\Runtime\Provider;
 use Closure;
 use KaririCode\Contract\DI\BindableContainer;
 use KaririCode\Contract\DI\ServiceProvider;
+use KaririCode\Contract\Environment\EnvironmentResolver;
+use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Runtime;
 use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
@@ -36,7 +38,7 @@ use Psr\Container\ContainerInterface;
  * factories, as kariricode/dependency-injection does; other containers use
  * RuntimeFactory.
  *
- * Thread-safety: stateless; bind while the application boots.
+ * Thread-safety: immutable; bind while the application boots.
  *
  * Side effects: register() writes three bindings; boot() does nothing.
  *
@@ -52,6 +54,11 @@ use Psr\Container\ContainerInterface;
  */
 final class RuntimeServiceProvider implements ServiceProvider
 {
+    /**
+     * @param EnvironmentResolver|null $environment the application's source of variables; null reads the process environment
+     */
+    public function __construct(private readonly ?EnvironmentResolver $environment = null) {}
+
     #[\Override]
     public function register(BindableContainer $container): void
     {
@@ -74,8 +81,10 @@ final class RuntimeServiceProvider implements ServiceProvider
      */
     public function bindings(): array
     {
+        $environment = $this->environment;
+
         return [
-            WorkerConfig::class => static fn(): WorkerConfig => WorkerConfig::fromEnvironment(),
+            WorkerConfig::class => static fn(): WorkerConfig => WorkerConfig::fromEnvironment(new Environment($environment)),
             RequestSandbox::class => static fn(): RequestSandbox => new RequestSandbox(),
             Runtime::class => static fn(ContainerInterface $container): Runtime => (new RuntimeFactory())($container),
         ];

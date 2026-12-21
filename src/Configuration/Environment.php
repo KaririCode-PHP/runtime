@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Configuration;
 
+use KaririCode\Contract\Environment\EnvironmentResolver;
 use KaririCode\Runtime\Exception\InvalidEnvironmentValueException;
 
 // ── Environment ──────────────────────────────────────────────────────
@@ -18,17 +19,22 @@ use KaririCode\Runtime\Exception\InvalidEnvironmentValueException;
 // RT_9402 instead of silently degrading to a default. Misconfiguration
 // surfaces at boot, not as surprising behaviour in production.
 //
-// Tests (and embedders) can pass an explicit variable map; the process
-// environment is then ignored entirely.
+// Tests (and embedders) can pass an explicit variable map, and an
+// application the EnvironmentResolver it already configures its other
+// packages with; the process environment is then ignored entirely.
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Reads the runtime's settings from the process environment, or from an
- * explicit map, and parses them strictly.
+ * Reads the runtime's settings from the process environment, from an
+ * explicit map or from the application's EnvironmentResolver, and parses
+ * them strictly.
  *
  * Preconditions: names are the KARIRICODE_* variables and the markers the
  * process managers set (FRANKENPHP_WORKER, RR_MODE); a value that is set
  * but malformed fails with RT_9402 instead of falling back to the default.
+ * Detection asks an EnvironmentResolver for the markers: one that does not
+ * see the process needs KARIRICODE_RUNTIME_DRIVER. The drivers themselves
+ * always check their marker in the process.
  *
  * Thread-safety: immutable; reads the superglobals and getenv() on each
  * call and caches nothing.
@@ -40,7 +46,7 @@ use KaririCode\Runtime\Exception\InvalidEnvironmentValueException;
  *     $environment = new Environment(['KARIRICODE_MAX_REQUESTS' => '1000']);
  *     $maxRequests = $environment->integer('KARIRICODE_MAX_REQUESTS', 500);
  *
- * References: SPEC-001 §6; Spec V4.3.3 §8.3 (fail closed). ARFA 1.3 P1:
+ * References: SPEC-001 §6; kariricode/contract Environment\EnvironmentResolver; Spec V4.3.3 §8.3 (fail closed). ARFA 1.3 P1:
  * configuration as an immutable value.
  *
  * @see https://www.php.net/manual/en/ini.core.php#ini.variables-order
@@ -50,14 +56,18 @@ use KaririCode\Runtime\Exception\InvalidEnvironmentValueException;
 final readonly class Environment
 {
     /**
-     * @param array<string, string>|null $variables explicit source; null reads the process environment
+     * @param array<string, string>|EnvironmentResolver|null $variables explicit source; null reads the process environment
      */
     public function __construct(
-        private ?array $variables = null,
+        private array|EnvironmentResolver|null $variables = null,
     ) {}
 
     public function get(string $name): ?string
     {
+        if ($this->variables instanceof EnvironmentResolver) {
+            return $this->variables->get($name);
+        }
+
         if ($this->variables !== null) {
             return $this->variables[$name] ?? null;
         }

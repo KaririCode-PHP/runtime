@@ -2,6 +2,15 @@
 
 All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed / Fixed. Errata IDs refer to [SPEC-001 §16](docs/spec/SPEC-001-runtime-v4.md).
 
+## [Unreleased]
+
+### Added
+
+- `Environment` and `RuntimeServiceProvider` take an `EnvironmentResolver` of
+  kariricode/contract, so the runtime reads its variables from the source the
+  application configures its other packages with. Without one, both read the
+  process environment as before.
+
 ## [6.1.0] - 2026-12-18
 
 ### Added
