@@ -242,6 +242,17 @@ declared one.
 | `KARIRICODE_LISTEN` | `0.0.0.0:8000` | Swoole (`host:port`, `[ipv6]:port`) |
 | `KARIRICODE_HTTP2` | true | Swoole |
 
+The variables come from the process: `$_ENV`, then `$_SERVER`, then `getenv()`. An application that already has an `EnvironmentResolver` of kariricode/contract, such as those of kariricode/configurator or kariricode/dotenv, passes it, and the runtime reads the same source as every other package:
+
+```php
+// illustrative — $resolver is your application's EnvironmentResolver
+use KaririCode\Runtime\Provider\RuntimeServiceProvider;
+
+(new RuntimeServiceProvider($resolver))->register($container);
+```
+
+The resolver also answers for the markers the driver is detected by (`FRANKENPHP_WORKER`, `RR_MODE`): one that does not see the process environment needs `KARIRICODE_RUNTIME_DRIVER`.
+
 Malformed values fail at boot (RT_9402) instead of silently becoming defaults. Worker counts and request timeouts for FrankenPHP, RoadRunner and PHP-FPM belong to the server configuration.
 
 ## Limits

@@ -77,6 +77,8 @@ Runtime::run(handler): never
 | `KARIRICODE_LISTEN` | `0.0.0.0:8000` | Swoole | `host:port`, `[ipv6]:port`; port 1–65535 |
 | `KARIRICODE_HTTP2` | true | Swoole | true/false, 1/0, on/off, yes/no |
 
+The source is the process environment, an explicit map or the application's `EnvironmentResolver` (kariricode/contract), given to `Environment` or to `RuntimeServiceProvider`; parsing is the same for the three.
+
 Worker count for other runtimes is configured in the server: Caddyfile `worker { num }`, `.rr.yaml` `pool.num_workers`, `pm.max_children`. Request timeouts likewise belong to the server (Caddy, RoadRunner `supervisor.exec_ttl`, FPM `request_terminate_timeout`).
 
 ## 7. Error Model

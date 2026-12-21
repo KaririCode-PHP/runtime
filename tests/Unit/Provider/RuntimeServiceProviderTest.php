@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Unit\Provider;
 
+use KaririCode\Contract\Environment\EnvironmentResolver;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Provider\RuntimeServiceProvider;
 use KaririCode\Runtime\Runtime;
@@ -40,6 +41,23 @@ final class RuntimeServiceProviderTest extends TestCase
 
         self::assertInstanceOf(Runtime::class, $runtime);
         self::assertSame($sandbox, $runtime->sandbox);
+    }
+
+    #[Test]
+    public function workerConfigReadsTheResolverOfTheApplication(): void
+    {
+        $resolver = self::createStub(EnvironmentResolver::class);
+        $resolver->method('get')->willReturnMap([
+            ['KARIRICODE_RUNTIME_DRIVER', 'phpfpm'],
+            ['KARIRICODE_MAX_REQUESTS', '77'],
+        ]);
+        $container = new InMemoryContainer();
+        new RuntimeServiceProvider($resolver)->register($container);
+
+        $config = $container->get(WorkerConfig::class);
+
+        self::assertInstanceOf(WorkerConfig::class, $config);
+        self::assertSame([DriverType::PhpFpm, 77], [$config->driver, $config->maxRequests]);
     }
 
     #[Test]

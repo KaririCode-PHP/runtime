@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Unit\Configuration;
 
+use KaririCode\Contract\Environment\EnvironmentResolver;
 use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Exception\ConfigurationException;
+use KaririCode\Runtime\Exception\InvalidEnvironmentValueException;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -130,5 +132,25 @@ final class EnvironmentTest extends TestCase
 
         self::assertSame(42, $environment->integer('KARIRICODE_MAX_REQUESTS', 0));
         self::assertTrue($environment->boolean('KARIRICODE_HTTP2', false));
+    }
+
+    #[Test]
+    public function aResolverReplacesTheProcessEnvironment(): void
+    {
+        $_ENV['KARIRICODE_TEST_RESOLVER'] = 'process';
+        $resolver = self::createStub(EnvironmentResolver::class);
+        $resolver->method('get')->willReturnMap([['KARIRICODE_MAX_REQUESTS', '12'], ['KARIRICODE_WORKERS', 'many']]);
+
+        try {
+            $environment = new Environment($resolver);
+
+            self::assertNull($environment->get('KARIRICODE_TEST_RESOLVER'));
+            self::assertSame(12, $environment->integer('KARIRICODE_MAX_REQUESTS', 500));
+
+            $this->expectException(InvalidEnvironmentValueException::class);
+            $environment->integer('KARIRICODE_WORKERS', 4);
+        } finally {
+            unset($_ENV['KARIRICODE_TEST_RESOLVER']);
+        }
     }
 }
