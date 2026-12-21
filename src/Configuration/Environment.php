@@ -32,8 +32,9 @@ use KaririCode\Runtime\Exception\InvalidEnvironmentValueException;
  * Preconditions: names are the KARIRICODE_* variables and the markers the
  * process managers set (FRANKENPHP_WORKER, RR_MODE); a value that is set
  * but malformed fails with RT_9402 instead of falling back to the default.
- * An EnvironmentResolver has to answer for the markers too, or the driver
- * is not detected and has to be named by KARIRICODE_RUNTIME_DRIVER.
+ * Detection asks an EnvironmentResolver for the markers: one that does not
+ * see the process needs KARIRICODE_RUNTIME_DRIVER. The drivers themselves
+ * always check their marker in the process.
  *
  * Thread-safety: immutable; reads the superglobals and getenv() on each
  * call and caches nothing.

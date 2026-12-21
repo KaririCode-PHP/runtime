@@ -251,7 +251,7 @@ use KaririCode\Runtime\Provider\RuntimeServiceProvider;
 (new RuntimeServiceProvider($resolver))->register($container);
 ```
 
-The resolver also answers for the markers the driver is detected by (`FRANKENPHP_WORKER`, `RR_MODE`): one that does not see the process environment needs `KARIRICODE_RUNTIME_DRIVER`.
+The markers of the process managers (`FRANKENPHP_WORKER`, `RR_MODE`) stay in the process environment, where each driver checks that it can run. Detection asks the resolver for them: one that does not see the process needs `KARIRICODE_RUNTIME_DRIVER`.
 
 Malformed values fail at boot (RT_9402) instead of silently becoming defaults. Worker counts and request timeouts for FrankenPHP, RoadRunner and PHP-FPM belong to the server configuration.
 
