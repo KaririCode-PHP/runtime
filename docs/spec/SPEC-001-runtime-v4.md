@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Package | `kariricode/runtime` |
-| Version | 6.0.0 |
+| Version | 6.2.0 |
 | Architecture | ARFA 1.3 — **Level 1 (Structural)**: P1, P4, P5 |
 | Code quality | KaririCode Specification 4.8.1 ([QD-V480-COMPLIANCE](../quality/QD-V480-COMPLIANCE.md)) |
 | Error codes | RT 9400–9499 (`RtCode`, kariricode/exception) |
