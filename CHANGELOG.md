@@ -4,12 +4,21 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 
 ## [Unreleased]
 
+## [6.2.0] — 2026-12-22
+
 ### Added
 
 - `Environment` and `RuntimeServiceProvider` take an `EnvironmentResolver` of
   kariricode/contract, so the runtime reads its variables from the source the
   application configures its other packages with. Without one, both read the
   process environment as before.
+
+## [6.1.1] — 2026-12-19
+
+### Changed
+
+- SECURITY.md says how to report a vulnerability and which versions are
+  supported. The code is that of 6.1.0.
 
 ## [6.1.0] - 2026-12-18
 
