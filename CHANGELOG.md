@@ -4,6 +4,14 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 
 ## [Unreleased]
 
+### Changed
+
+- Adopt admitted KaririCode DevKit 1.14.0 and its first-party cognitive
+  complexity rule (Specification 4.10.1, E-099), preserving the method ceiling
+  of 15, the strict PHPStan/PHPUnit rules and all remaining locked tools.
+- Verify both CI installers against their pinned signed tag, source commit,
+  PHAR digest and attestation; retain the pinned HTTP integration checks.
+
 ## [6.2.0] — 2026-12-22
 
 ### Added

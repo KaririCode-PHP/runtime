@@ -8,7 +8,7 @@ when `composer check` passes.
 
 - PHP 8.4+ and Composer 2
 - [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.9.0, checked against its published SHA-256; pcov or Xdebug for mutation
+  [admitted 1.14.0 release](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.14.0), verified against its signed tag, provenance, SHA-256 and attestation; pcov or Xdebug for mutation
   testing; Valgrind for the instruction lane
 - None of the server runtimes: FrankenPHP, RoadRunner and Swoole are
   simulated in the unit tests, and the integration suite drives PHP's

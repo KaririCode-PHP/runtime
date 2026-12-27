@@ -345,7 +345,12 @@ The 33 public types tagged `@api` are covered: within 6.x, a release does not re
 
 ## Development
 
-The gates of KaririCode Specification 4.8.1 §29.1 run through KaririCode Devkit 1.9.0 with the configs committed here ([ADR-007](docs/adr/ADR-007-toolchain-through-kcode.md)):
+The gates run through [admitted KaririCode DevKit 1.14.0](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.14.0)
+with the configs committed here ([ADR-007](docs/adr/ADR-007-toolchain-through-kcode.md)).
+Verify the signed tag, release provenance, SHA-256 and attestation before
+installation. It embeds Specification 4.10.1 and the first-party E-099
+cognitive rule at the same limit; the historic component declaration remains
+unchanged pending independent admission:
 
 ```bash
 composer install && kcode init   # the runtime, then the toolchain pinned in devkit.php
