@@ -148,6 +148,9 @@ final class HttpMessageFactory
      * are reshaped into $_SERVER conventions (REQUEST_METHOD, HTTP_HOST,
      * REMOTE_ADDR…) so getServerParams() means the same thing under
      * every driver and middleware such as trusted-proxy resolution works.
+     * As in $_SERVER, header names that differ only in "-" and "_" become
+     * one key and the last one counts, so a proxy in front must drop names
+     * with an underscore.
      *
      * @param array<array-key, mixed> $server Swoole\Http\Request::$server
      * @param array<array-key, mixed> $headers Swoole\Http\Request::$header

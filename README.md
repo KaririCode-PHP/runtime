@@ -368,6 +368,7 @@ Malformed values fail at boot (RT_9402) instead of silently becoming defaults. W
 - Under PHP-FPM and FrankenPHP a response body is sent in chunks. When its stream fails after output has left PHP (with `output_buffering` off, after the first chunk), the response is cut and the client does not get the JSON 500: read what can fail in the handler, before you return the response ([SPEC-001 §9](docs/spec/SPEC-001-runtime-v4.md)).
 - Swoole workers recycle by request count only; `KARIRICODE_MEMORY_LIMIT_MB` has no effect there. Each response body is read into memory before it is sent ([SPEC-001 §4](docs/spec/SPEC-001-runtime-v4.md)).
 - Swoole listens on `0.0.0.0:8000`, every network interface, unless `KARIRICODE_LISTEN` says otherwise ([SECURITY.md](SECURITY.md)).
+- Under PHP-FPM and Swoole, header names that differ only in `-` and `_` become one header: have the proxy in front drop names with an underscore, as nginx does by default ([SECURITY.md](SECURITY.md)).
 - Memory is checked after a response, so one request can still reach PHP's `memory_limit`. Request timeouts belong to the server ([ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).
 - One request at a time per worker process: coroutine concurrency inside a process is not supported, and Swoole runs with coroutines off; concurrency comes from worker processes ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md)).
 - Swoole is never detected: it runs only with `KARIRICODE_RUNTIME_DRIVER=swoole` ([ADR-001](docs/adr/ADR-001-driver-abstraction.md)).

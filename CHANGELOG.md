@@ -9,16 +9,20 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 - A `Sandboxable` registered during a request, such as a service the container
   builds on first use, is now restored after it. Before, it kept what that
   request left (its tenant, for example) for every later request of the worker
-  (ADR-012).
+  (ADR-012). To do so, `register()` calls the service's `snapshot()` while a
+  request is open, and a failure of `snapshot()` reaches the caller of
+  `register()`: a service that registers itself in its constructor must do it
+  after its properties are set.
 
 ### Fixed
 
 - When the body stream of a response fails while it is sent, under PHP-FPM or
   FrankenPHP, the JSON 500 no longer carries the headers of that response (its
   cookies, `Cache-Control`, `Content-Length` or `Content-Encoding`) nor the part
-  of its body that PHP still held. Headers that your front controller sets
-  itself with `header()` stay on the 500. Once output has left PHP, the response
-  is cut, as before: read what can fail before you return the response.
+  of its body that PHP still held. Headers of other names, which your front
+  controller sets itself with `header()`, stay on the 500. Once output has left
+  PHP, the response is cut, as before: read what can fail before you return the
+  response.
 - Under Swoole, the JSON 500 for a response whose body stream fails no longer
   carries the headers of that response: the driver reads the body before it sets
   the status and the headers.
@@ -45,6 +49,9 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 
 ### Documentation
 
+- SECURITY.md and the README say what to configure in a proxy in front of
+  PHP-FPM or Swoole: it must drop header names with an underscore, because
+  `X_Forwarded_For` is read as `X-Forwarded-For` there.
 - The README opens with what the library is for, its use cases and its feature
   families (Specification 4.11.0 §17.2, E-101).
 
