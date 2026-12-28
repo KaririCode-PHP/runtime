@@ -27,11 +27,18 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     try {
- *         Runtime::boot($handler)->run();
- *     } catch (RuntimeException $e) {
- *         $logger->critical($e->getMessage(), ['code' => $e->errorCode->value]);
- *     }
+ * ```php
+ * use KaririCode\Runtime\Exception\RtCode;
+ * use KaririCode\Runtime\Exception\RuntimeException;
+ * use KaririCode\Runtime\ValueObject\ListenAddress;
+ *
+ * try {
+ *     ListenAddress::fromString(':8080');
+ * } catch (RuntimeException $refused) {
+ *     assert($refused->errorCode === RtCode::InvalidListenAddress);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-008, ADR-010; KaririCode Specification 4.8.1 §8.4. ARFA
  * 1.3 P5: one catch point, coded failures.

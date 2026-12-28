@@ -28,7 +28,31 @@ use KaririCode\Exception\ContainerException;
  *
  * Example:
  *
- *     $factory->create($container);   // the entry of Logger resolved to a string: ContainerEntryException RT_9420
+ * ```php
+ * use KaririCode\Runtime\Exception\ContainerEntryException;
+ * use KaririCode\Runtime\Provider\RuntimeFactory;
+ * use Psr\Container\ContainerInterface;
+ * use Psr\Log\LoggerInterface;
+ *
+ * $container = new class implements ContainerInterface {
+ *     public function get(string $id): mixed
+ *     {
+ *         return 'not a logger';
+ *     }
+ *
+ *     public function has(string $id): bool
+ *     {
+ *         return $id === LoggerInterface::class;
+ *     }
+ * };
+ *
+ * try {
+ *     (new RuntimeFactory())($container);
+ * } catch (ContainerEntryException $refused) {
+ *     assert($refused->id === LoggerInterface::class && $refused->type === 'string');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-004; KaririCode Specification 4.8.1 §8.4; ADR-008,
  * ADR-010.

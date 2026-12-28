@@ -30,8 +30,22 @@ use KaririCode\Runtime\Enum\DriverType;
  *
  * Example:
  *
- *     $metrics = $runtime->metrics();
- *     $logger->info('worker', ['served' => $metrics->totalRequests(), 'failure_rate' => $metrics->failureRate()]);
+ * ```php
+ * use KaririCode\Runtime\Enum\DriverType;
+ * use KaririCode\Runtime\ValueObject\RuntimeResult;
+ *
+ * $result = new RuntimeResult(
+ *     driver: DriverType::RoadRunner,
+ *     requestsHandled: 99,
+ *     requestsFailed: 1,
+ *     uptimeSeconds: 60.0,
+ *     memoryPeakBytes: 8 * 1_048_576,
+ *     avgRequestMs: 3.2,
+ * );
+ *
+ * assert($result->totalRequests() === 100 && $result->failureRate() === 0.01);
+ * assert($result->memoryPeakMb() === 8.0);
+ * ```
  *
  * References: SPEC-001 §8. ARFA 1.3 P5: measurable worker.
  *

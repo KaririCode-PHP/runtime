@@ -54,7 +54,23 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * Example:
  *
- *     Runtime::boot(new WorkerConfig(DriverType::FrankenPhp, maxRequests: 1000))->run($kernel);
+ * ```php
+ * // illustrative: needs a FrankenPHP server running this script in worker mode
+ * use KaririCode\Runtime\Core\Driver\FrankenPhpDriver;
+ * use KaririCode\Runtime\Core\Http\HttpMessageFactory;
+ * use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+ * use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+ * use KaririCode\Runtime\Enum\DriverType;
+ * use KaririCode\Runtime\ValueObject\WorkerConfig;
+ *
+ * $driver = new FrankenPhpDriver(
+ *     new RequestSandbox(),
+ *     new WorkerLifecycle(),
+ *     new HttpMessageFactory(),
+ * );
+ * $driver->configure(new WorkerConfig(DriverType::FrankenPhp, maxRequests: 1000));
+ * $driver->serve($kernel);   // the application's PSR-15 handler; returns when the worker recycles
+ * ```
  *
  * References: ADR-003, ADR-005; SPEC-001 §4. ARFA 1.3 P4: transport
  * adapter.

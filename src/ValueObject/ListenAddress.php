@@ -34,7 +34,14 @@ use KaririCode\Runtime\Exception\InvalidListenAddressException;
  *
  * Example:
  *
- *     $address = ListenAddress::fromString('[::1]:8080'); // host '::1', port 8080, isIpv6
+ * ```php
+ * use KaririCode\Runtime\ValueObject\ListenAddress;
+ *
+ * $address = ListenAddress::fromString('[::1]:8080');
+ *
+ * assert($address->host === '::1' && $address->port === 8080 && $address->isIpv6);
+ * assert(ListenAddress::fromString('0.0.0.0')->port === 8000);
+ * ```
  *
  * References: SPEC-001 §10; RFC 3986 §3.2.2 (bracketed IPv6 literals).
  * ARFA 1.3 P1: immutable value.

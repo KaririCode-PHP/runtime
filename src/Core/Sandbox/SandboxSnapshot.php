@@ -27,10 +27,13 @@ use DateTimeImmutable;
  *
  * Example:
  *
- *     public function snapshot(): SandboxSnapshot
- *     {
- *         return SandboxSnapshot::capture('tenant', ['current' => $this->current]);
- *     }
+ * ```php
+ * use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
+ *
+ * $snapshot = SandboxSnapshot::capture('tenant', ['current' => 'acme']);
+ *
+ * assert($snapshot->serviceId === 'tenant' && $snapshot->state === ['current' => 'acme']);
+ * ```
  *
  * References: ADR-002; SPEC-001 §3. ARFA 1.3 P1: immutable value.
  *

@@ -56,7 +56,19 @@ use Swoole\Http\Server;
  *
  * Example:
  *
- *     Runtime::boot(new WorkerConfig(DriverType::Swoole, workers: 8, listen: '[::]:8080'))->run($kernel);
+ * ```php
+ * // illustrative: needs ext-swoole or OpenSwoole, and starts an HTTP server
+ * use KaririCode\Runtime\Core\Driver\SwooleDriver;
+ * use KaririCode\Runtime\Core\Http\HttpMessageFactory;
+ * use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+ * use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+ * use KaririCode\Runtime\Enum\DriverType;
+ * use KaririCode\Runtime\ValueObject\WorkerConfig;
+ *
+ * $driver = new SwooleDriver(new RequestSandbox(), new WorkerLifecycle(), new HttpMessageFactory());
+ * $driver->configure(new WorkerConfig(DriverType::Swoole, workers: 8, listen: '[::]:8080'));
+ * $driver->serve($kernel);   // the application's PSR-15 handler
+ * ```
  *
  * References: ADR-006; SPEC-001 §4, §10. ARFA 1.3 P4: transport adapter.
  *

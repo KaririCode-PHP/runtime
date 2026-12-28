@@ -43,8 +43,15 @@ use KaririCode\Runtime\Exception\UnknownDriverException;
  *
  * Example:
  *
- *     $driver = DriverType::fromEnvironment();
- *     $persistent = $driver->isPersistent(); // false only for PhpFpm
+ * ```php
+ * use KaririCode\Runtime\Configuration\Environment;
+ * use KaririCode\Runtime\Enum\DriverType;
+ *
+ * $driver = DriverType::fromEnvironment(new Environment(['KARIRICODE_RUNTIME_DRIVER' => 'swoole']));
+ *
+ * assert($driver === DriverType::Swoole && $driver->isPersistent());
+ * assert(!DriverType::PhpFpm->isPersistent());
+ * ```
  *
  * References: ADR-001; SPEC-001 §4, §6; ARFA 1.3 E-003 (backed enum).
  *

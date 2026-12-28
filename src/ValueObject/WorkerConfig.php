@@ -47,8 +47,16 @@ use KaririCode\Runtime\Exception\InvalidWorkerSettingException;
  *
  * Example:
  *
- *     $config = new WorkerConfig(DriverType::RoadRunner, maxRequests: 1000, memoryLimitMb: 256);
- *     $reason = $config->recycleReason(1000, memory_get_usage(true)); // RecycleReason::MaxRequests
+ * ```php
+ * use KaririCode\Runtime\Enum\DriverType;
+ * use KaririCode\Runtime\Enum\RecycleReason;
+ * use KaririCode\Runtime\ValueObject\WorkerConfig;
+ *
+ * $config = new WorkerConfig(DriverType::RoadRunner, maxRequests: 1000, memoryLimitMb: 256);
+ *
+ * assert($config->recycleReason(1000, 1_048_576) === RecycleReason::MaxRequests);
+ * assert(WorkerConfig::defaultMemoryLimitMb('-1') === 0);   // no PHP limit, no recycling by memory
+ * ```
  *
  * References: ADR-003; SPEC-001 §6, §10. ARFA 1.3 P1: immutable value.
  *

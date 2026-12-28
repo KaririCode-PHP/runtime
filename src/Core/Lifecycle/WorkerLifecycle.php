@@ -43,9 +43,26 @@ use Throwable;
  *
  * Example:
  *
- *     $lifecycle = new WorkerLifecycle($logger);
- *     $lifecycle->addHook($metricsHook);
- *     $lifecycle->emit(WorkerEvent::Started);
+ * ```php
+ * use KaririCode\Runtime\Contract\WorkerLifecycleHook;
+ * use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+ * use KaririCode\Runtime\Enum\WorkerEvent;
+ *
+ * $metrics = new class implements WorkerLifecycleHook {
+ *     public int $requests = 0;
+ *
+ *     public function onWorkerEvent(WorkerEvent $event): void
+ *     {
+ *         $this->requests += $event === WorkerEvent::RequestEnd ? 1 : 0;
+ *     }
+ * };
+ * $lifecycle = new WorkerLifecycle();
+ * $lifecycle->addHook($metrics);
+ * $lifecycle->emit(WorkerEvent::RequestBegin);
+ * $lifecycle->emit(WorkerEvent::RequestEnd);
+ *
+ * assert($metrics->requests === 1 && $lifecycle->uptimeSeconds() >= 0.0);
+ * ```
  *
  * References: SPEC-001 §8; PSR-3 §1.3 (exceptions in context). ARFA 1.3
  * P5: observable lifecycle.

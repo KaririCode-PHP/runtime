@@ -30,7 +30,33 @@ use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
  *
  * Example:
  *
- *     $runtime->sandbox->register('tenant', $tenantRegistry); // implements Sandboxable
+ * ```php
+ * use KaririCode\Runtime\Contract\Sandboxable;
+ * use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+ * use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
+ *
+ * $tenant = new class implements Sandboxable {
+ *     public string $current = 'acme';
+ *
+ *     public function snapshot(): SandboxSnapshot
+ *     {
+ *         return SandboxSnapshot::capture('tenant', ['current' => $this->current]);
+ *     }
+ *
+ *     public function restore(SandboxSnapshot $snapshot): void
+ *     {
+ *         $this->current = $snapshot->state['current'];
+ *     }
+ * };
+ * $sandbox = new RequestSandbox();
+ * $sandbox->register('tenant', $tenant);
+ *
+ * $snapshots = $sandbox->before();
+ * $tenant->current = 'globex';   // what one request changed
+ * $sandbox->after($snapshots);
+ *
+ * assert($tenant->current === 'acme');
+ * ```
  *
  * References: ADR-002; SPEC-001 §5; Spec V4.3.3 §5. ARFA 1.3 P1: request
  * state as an explicit value.

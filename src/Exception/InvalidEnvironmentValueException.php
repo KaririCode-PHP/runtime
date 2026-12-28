@@ -31,7 +31,19 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     putenv('KARIRICODE_RUNTIME_WORKERS=four');   // InvalidEnvironmentValueException RT_9402
+ * ```php
+ * use KaririCode\Runtime\Configuration\Environment;
+ * use KaririCode\Runtime\Exception\InvalidEnvironmentValueException;
+ *
+ * $environment = new Environment(['KARIRICODE_WORKERS' => 'four']);
+ *
+ * try {
+ *     $environment->integer('KARIRICODE_WORKERS', 4);
+ * } catch (InvalidEnvironmentValueException $refused) {
+ *     assert($refused->name === 'KARIRICODE_WORKERS' && $refused->value === 'four');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-001; KaririCode Specification 4.8.1 §8.4; ADR-008,
  * ADR-010.

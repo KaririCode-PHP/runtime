@@ -44,8 +44,41 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * Example:
  *
- *     $runtime = Runtime::boot(driverFactory: static fn(RequestSandbox $sandbox, WorkerLifecycle $lifecycle): RuntimeDriver
- *         => new MyDriver($sandbox, $lifecycle));
+ * ```php
+ * use KaririCode\Runtime\Contract\RuntimeDriver;
+ * use KaririCode\Runtime\Enum\DriverType;
+ * use KaririCode\Runtime\Runtime;
+ * use KaririCode\Runtime\ValueObject\RuntimeResult;
+ * use KaririCode\Runtime\ValueObject\WorkerConfig;
+ * use Psr\Http\Server\RequestHandlerInterface;
+ *
+ * $driver = new class implements RuntimeDriver {
+ *     public int $workers = 0;
+ *
+ *     public static function isAvailable(): bool
+ *     {
+ *         return true;
+ *     }
+ *
+ *     public function configure(WorkerConfig $config): void
+ *     {
+ *         $this->workers = $config->workers;
+ *     }
+ *
+ *     public function serve(RequestHandlerInterface $handler): void {}
+ *
+ *     public function metrics(): RuntimeResult
+ *     {
+ *         return new RuntimeResult(DriverType::PhpFpm, 0, 0, 0.0, 0, 0.0);
+ *     }
+ * };
+ * Runtime::boot(
+ *     new WorkerConfig(DriverType::PhpFpm, workers: 2),
+ *     driverFactory: static fn(): RuntimeDriver => $driver,
+ * );
+ *
+ * assert($driver->workers === 2);
+ * ```
  *
  * References: ADR-001, ADR-005; SPEC-001 §3, §4; Spec V4.3.3 §5. ARFA 1.3
  * P4: transport behind one port.

@@ -30,7 +30,16 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     new HttpMessageFactory();   // without kariricode/http: MissingDependencyException RT_9403
+ * ```php
+ * use KaririCode\Runtime\Exception\MissingDependencyException;
+ * use KaririCode\Runtime\Exception\RtCode;
+ *
+ * // thrown by new HttpMessageFactory() when kariricode/http is not installed
+ * $refused = MissingDependencyException::httpMessages();
+ *
+ * assert($refused->package === 'kariricode/http');
+ * assert($refused->errorCode === RtCode::MissingDependency);
+ * ```
  *
  * References: ADR-004; KaririCode Specification 4.8.1 §8.4; ADR-008,
  * ADR-010.

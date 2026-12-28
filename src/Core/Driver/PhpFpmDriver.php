@@ -41,7 +41,28 @@ use Psr\Http\Server\RequestHandlerInterface;
  *
  * Example:
  *
- *     Runtime::boot(new WorkerConfig(DriverType::PhpFpm))->run($kernel);
+ * ```php
+ * use KaririCode\Http\Core\Factory\HttpFactory;
+ * use KaririCode\Runtime\Core\Driver\PhpFpmDriver;
+ * use KaririCode\Runtime\Core\Http\HttpMessageFactory;
+ * use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+ * use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+ * use Psr\Http\Message\ResponseInterface;
+ * use Psr\Http\Message\ServerRequestInterface;
+ * use Psr\Http\Server\RequestHandlerInterface;
+ *
+ * $handler = new class implements RequestHandlerInterface {
+ *     public function handle(ServerRequestInterface $request): ResponseInterface
+ *     {
+ *         return (new HttpFactory())->createResponse(204);
+ *     }
+ * };
+ * $driver = new PhpFpmDriver(new RequestSandbox(), new WorkerLifecycle(), new HttpMessageFactory());
+ * $_SERVER = ['REQUEST_METHOD' => 'GET', 'REQUEST_URI' => '/orders'] + $_SERVER;
+ * $driver->serve($handler);   // one request, read from the superglobals
+ *
+ * assert($driver->metrics()->requestsHandled === 1 && http_response_code() === 204);
+ * ```
  *
  * References: ADR-001; SPEC-001 §4. ARFA 1.3 P4: transport adapter.
  *

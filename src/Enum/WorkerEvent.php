@@ -30,9 +30,13 @@ namespace KaririCode\Runtime\Enum;
  *
  * Example:
  *
- *     if (!$event->isContinuation()) {
- *         $tracer->flush(); // the worker serves no more requests
- *     }
+ * ```php
+ * use KaririCode\Runtime\Enum\WorkerEvent;
+ *
+ * assert(WorkerEvent::RequestEnd->isContinuation());
+ * assert(!WorkerEvent::Stopping->isContinuation());   // flush the tracer now
+ * assert(WorkerEvent::Started->value === 'worker.started');
+ * ```
  *
  * References: SPEC-001 §8; ARFA 1.3 E-003 (backed enum: an observability
  * contract). ARFA 1.3 P5: observable lifecycle.

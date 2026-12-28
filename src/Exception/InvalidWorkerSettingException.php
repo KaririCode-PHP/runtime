@@ -30,7 +30,18 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     new WorkerConfig(workers: 0);   // InvalidWorkerSettingException RT_9410
+ * ```php
+ * use KaririCode\Runtime\Enum\DriverType;
+ * use KaririCode\Runtime\Exception\InvalidWorkerSettingException;
+ * use KaririCode\Runtime\ValueObject\WorkerConfig;
+ *
+ * try {
+ *     new WorkerConfig(DriverType::PhpFpm, workers: 0);
+ * } catch (InvalidWorkerSettingException $refused) {
+ *     assert($refused->setting === 'workers' && $refused->value === 0);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-003; KaririCode Specification 4.8.1 §8.4; ADR-008,
  * ADR-010.

@@ -29,7 +29,20 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     putenv('KARIRICODE_RUNTIME_DRIVER=apache'); DriverType::detect();   // UnknownDriverException RT_9400
+ * ```php
+ * use KaririCode\Runtime\Configuration\Environment;
+ * use KaririCode\Runtime\Enum\DriverType;
+ * use KaririCode\Runtime\Exception\UnknownDriverException;
+ *
+ * $environment = new Environment(['KARIRICODE_RUNTIME_DRIVER' => 'apache']);
+ *
+ * try {
+ *     DriverType::fromEnvironment($environment);
+ * } catch (UnknownDriverException $refused) {
+ *     assert($refused->value === 'apache');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-001; KaririCode Specification 4.8.1 §8.4; ADR-008,
  * ADR-010.

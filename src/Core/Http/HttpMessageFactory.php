@@ -52,8 +52,23 @@ use Psr\Http\Message\StreamInterface;
  *
  * Example:
  *
- *     $factory = new HttpMessageFactory();
- *     $factory->emit($kernel->handle($factory->fromGlobals()));
+ * ```php
+ * use KaririCode\Runtime\Core\Http\HttpMessageFactory;
+ *
+ * $factory = new HttpMessageFactory();
+ * $request = $factory->fromSwoole(
+ *     server: ['request_method' => 'POST', 'request_uri' => '/orders'],
+ *     headers: ['host' => 'shop.test', 'content-type' => 'application/json'],
+ *     cookies: [],
+ *     query: [],
+ *     parsedBody: null,
+ *     files: [],
+ *     body: '{"quantity":2}',
+ * );
+ *
+ * assert($request->getMethod() === 'POST' && (string) $request->getBody() === '{"quantity":2}');
+ * assert($factory->serverErrorResponse()->getStatusCode() === 500);
+ * ```
  *
  * References: SPEC-001 §9; CWE-209 (no details in error responses).
  * ARFA 1.3 P4: one HTTP boundary.

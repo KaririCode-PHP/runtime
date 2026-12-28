@@ -27,11 +27,34 @@ use Throwable;
  *
  * Example:
  *
- *     try {
- *         $sandbox->after();
- *     } catch (SandboxException $e) {
- *         $logger->critical($e->getMessage(), ['services' => $e->serviceIds, 'exception' => $e->getPrevious()]);
+ * ```php
+ * use KaririCode\Runtime\Contract\Sandboxable;
+ * use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+ * use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
+ * use KaririCode\Runtime\Exception\SandboxException;
+ *
+ * $cart = new class implements Sandboxable {
+ *     public function snapshot(): SandboxSnapshot
+ *     {
+ *         return SandboxSnapshot::capture('cart', []);
  *     }
+ *
+ *     public function restore(SandboxSnapshot $snapshot): void
+ *     {
+ *         throw new LogicException('Cannot empty the cart.');
+ *     }
+ * };
+ * $sandbox = new RequestSandbox();
+ * $sandbox->register('cart', $cart);
+ *
+ * try {
+ *     $sandbox->after($sandbox->before());
+ * } catch (SandboxException $refused) {
+ *     assert($refused->serviceIds === ['cart']
+ *         && $refused->getPrevious()?->getMessage() === 'Cannot empty the cart.');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * One final class per failure (KaririCode Specification 4.8.1 §8.4,
  * ADR-010): a kariricode/contract Runtime failure, code RT_9430.

@@ -43,8 +43,15 @@ use KaririCode\Runtime\Exception\InvalidEnvironmentValueException;
  *
  * Example:
  *
- *     $environment = new Environment(['KARIRICODE_MAX_REQUESTS' => '1000']);
- *     $maxRequests = $environment->integer('KARIRICODE_MAX_REQUESTS', 500);
+ * ```php
+ * use KaririCode\Runtime\Configuration\Environment;
+ *
+ * $environment = new Environment(['KARIRICODE_MAX_REQUESTS' => '1000', 'KARIRICODE_HTTP2' => 'off']);
+ *
+ * assert($environment->integer('KARIRICODE_MAX_REQUESTS', 500) === 1000);
+ * assert($environment->boolean('KARIRICODE_HTTP2', true) === false);
+ * assert($environment->integer('KARIRICODE_WORKERS', 4) === 4);   // not set
+ * ```
  *
  * References: SPEC-001 §6; kariricode/contract Environment\EnvironmentResolver; Spec V4.3.3 §8.3 (fail closed). ARFA 1.3 P1:
  * configuration as an immutable value.

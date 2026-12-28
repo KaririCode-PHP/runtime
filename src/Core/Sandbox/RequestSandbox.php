@@ -40,9 +40,33 @@ use Throwable;
  *
  * Example:
  *
- *     $snapshots = $sandbox->before();
- *     // … handle the request …
- *     $sandbox->after($snapshots);
+ * ```php
+ * use KaririCode\Runtime\Contract\Sandboxable;
+ * use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+ * use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
+ *
+ * $tenant = new class implements Sandboxable {
+ *     public string $current = 'acme';
+ *
+ *     public function snapshot(): SandboxSnapshot
+ *     {
+ *         return SandboxSnapshot::capture('tenant', ['current' => $this->current]);
+ *     }
+ *
+ *     public function restore(SandboxSnapshot $snapshot): void
+ *     {
+ *         $this->current = $snapshot->state['current'];
+ *     }
+ * };
+ * $sandbox = new RequestSandbox();
+ * $sandbox->register('tenant', $tenant);
+ * $snapshots = $sandbox->before();
+ * $tenant->current = 'globex';
+ * $sandbox->after($snapshots);
+ *
+ * assert($tenant->current === 'acme' && $sandbox->cyclesCompleted === 1);
+ * assert($sandbox->serviceIds === ['tenant']);
+ * ```
  *
  * References: ADR-002, ADR-006; SPEC-001 §5. ARFA 1.3 P1: request state
  * as explicit values.

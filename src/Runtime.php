@@ -65,10 +65,32 @@ use Psr\Log\NullLogger;
  *
  * Example:
  *
- *     $runtime = Runtime::boot();
- *     $runtime->sandbox->register('tenant', $tenantRegistry);
- *     $runtime->useErrorHandler($errors); // optional: the process-level net
- *     $runtime->run($kernel); // never returns
+ * ```php
+ * use KaririCode\Runtime\Contract\Sandboxable;
+ * use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
+ * use KaririCode\Runtime\Enum\DriverType;
+ * use KaririCode\Runtime\Runtime;
+ * use KaririCode\Runtime\ValueObject\WorkerConfig;
+ *
+ * $tenant = new class implements Sandboxable {
+ *     public string $current = 'acme';
+ *
+ *     public function snapshot(): SandboxSnapshot
+ *     {
+ *         return SandboxSnapshot::capture('tenant', ['current' => $this->current]);
+ *     }
+ *
+ *     public function restore(SandboxSnapshot $snapshot): void
+ *     {
+ *         $this->current = $snapshot->state['current'];
+ *     }
+ * };
+ * $runtime = Runtime::boot(new WorkerConfig(DriverType::PhpFpm));
+ * $runtime->sandbox->register('tenant', $tenant);
+ *
+ * assert($runtime->metrics()->totalRequests() === 0);
+ * // $runtime->run($kernel) serves with the application's PSR-15 handler and never returns
+ * ```
  *
  * References: ADR-001, ADR-005, ADR-009; SPEC-001 §2. ARFA 1.3 P1: an
  * explicit composition root.
