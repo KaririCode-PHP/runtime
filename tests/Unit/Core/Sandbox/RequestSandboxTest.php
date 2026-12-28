@@ -141,21 +141,23 @@ final class RequestSandboxTest extends TestCase
     {
         $sandbox = new RequestSandbox();
         $service = new StatefulService(['tenant' => null]);
-        $seen = [];
-
-        foreach (['acme', 'globex', 'initech'] as $request => $tenant) {
+        $serve = static function (string $tenant, bool $registers) use ($sandbox, $service): mixed {
             $snapshots = $sandbox->before();
 
-            if ($request === 0) {
+            if ($registers) {
                 $sandbox->register('tenant', $service);
             }
 
-            $seen[] = $service->state['tenant'];
+            $start = $service->state['tenant'];
             $service->state = ['tenant' => $tenant];
             $sandbox->after($snapshots);
-        }
 
-        self::assertSame([null, null, null], $seen);
+            return $start;
+        };
+
+        self::assertNull($serve('acme', true));
+        self::assertNull($serve('globex', false));
+        self::assertNull($serve('initech', false));
     }
 
     #[Test]
