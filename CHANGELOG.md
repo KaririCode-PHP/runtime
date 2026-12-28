@@ -22,6 +22,11 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 - Under Swoole, the JSON 500 for a response whose body stream fails no longer
   carries the headers of that response: the driver reads the body before it sets
   the status and the headers.
+- A PSR-3 logger or an error handler that throws, for example because the disk is
+  full, no longer ends the worker before the JSON 500 is sent. The request is
+  answered, the worker goes on and the record is lost: PHP's error log names the
+  first such failure of the worker (under PHP-FPM, of the request) by class, file
+  and line. Watch that log.
 - A handler that leaves an output buffer open which PHP does not let go, such as
   `ob_gzhandler` after `ob_flush()`, no longer keeps a PHP-FPM or FrankenPHP
   worker busy for ever: the request is answered, and what that buffer holds is

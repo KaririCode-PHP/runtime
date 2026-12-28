@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Unit\Core\Lifecycle;
 
+use Closure;
+use KaririCode\Contract\ErrorHandling\ErrorHandler;
 use KaririCode\Runtime\Contract\WorkerLifecycleHook;
 use KaririCode\Runtime\Enum\RecycleReason;
 use KaririCode\Runtime\Enum\WorkerEvent;
@@ -11,10 +13,13 @@ use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
 use KaririCode\Runtime\Tests\Fixture\RecordingErrorHandler;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
+use KaririCode\Runtime\Tests\Fixture\ThrowingLogger;
 use LogicException;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
+use RuntimeException;
 
 final class WorkerLifecycleTest extends TestCase
 {
@@ -118,6 +123,68 @@ final class WorkerLifecycleTest extends TestCase
         self::assertCount(1, $logger->recordsAt(LogLevel::ERROR));
     }
 
+    #[Group('fail-closed')]
+    #[Test]
+    public function aLoggerThatThrowsReachesNeitherTheHooksNorTheCaller(): void
+    {
+        $logger = new ThrowingLogger();
+        $hook = new RecordingHook();
+        $lifecycle = new WorkerLifecycle($logger);
+        $lifecycle->addHook(new class implements WorkerLifecycleHook {
+            public function onWorkerEvent(WorkerEvent $event): void
+            {
+                throw new LogicException('hook broke');
+            }
+        });
+        $lifecycle->addHook($hook);
+
+        $lines = $this->errorLogOf(static function () use ($lifecycle): void {
+            $lifecycle->emit(WorkerEvent::Started);
+            $lifecycle->requestFailed(new LogicException('boom'));
+            $lifecycle->requestRejected(new LogicException('bad frame'));
+            $lifecycle->recycling(RecycleReason::MemoryLimit);
+        });
+
+        self::assertSame([WorkerEvent::Started, WorkerEvent::RequestFailed, WorkerEvent::MemoryLimitExceeded], $hook->events);
+        self::assertSame(9, $logger->attempts, 'a record that fails does not stop the next one');
+        self::assertCount(1, $lines, 'PHP\'s error log says it once, not for every record');
+        self::assertStringContainsString('RuntimeException at ' . dirname(__DIR__, 3) . '/Fixture/ThrowingLogger.php:23', $lines[0]);
+        self::assertStringNotContainsString('acme', $lines[0], 'the message can hold application data');
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function anErrorHandlerThatThrowsDoesNotReachTheCaller(): void
+    {
+        $errorHandler = self::createStub(ErrorHandler::class);
+        $errorHandler->method('report')->willThrowException(new RuntimeException('the reporter is down'));
+        $hook = new RecordingHook();
+        $lifecycle = new WorkerLifecycle();
+        $lifecycle->addHook($hook);
+        $lifecycle->useErrorHandler($errorHandler);
+
+        $lines = $this->errorLogOf(static function () use ($lifecycle): void {
+            $lifecycle->requestFailed(new LogicException('boom'));
+        });
+
+        self::assertSame([WorkerEvent::RequestFailed], $hook->events);
+        self::assertCount(1, $lines);
+        self::assertStringContainsString('RuntimeException at ' . __FILE__, $lines[0]);
+    }
+
+    #[Test]
+    public function aLoggerThatWorksLeavesPhpsErrorLogAlone(): void
+    {
+        $lifecycle = new WorkerLifecycle(new RecordingLogger());
+
+        $lines = $this->errorLogOf(static function () use ($lifecycle): void {
+            $lifecycle->emit(WorkerEvent::Started);
+            $lifecycle->requestFailed(new LogicException('boom'));
+        });
+
+        self::assertSame([], $lines);
+    }
+
     #[Test]
     public function memoryRecycleEmitsMemoryLimitExceeded(): void
     {
@@ -191,5 +258,27 @@ final class WorkerLifecycleTest extends TestCase
 
         self::assertGreaterThanOrEqual(0.009, $uptime);
         self::assertLessThan(60.0, $uptime);
+    }
+
+    /**
+     * @param Closure(): void $run
+     *
+     * @return list<string> the lines PHP's error log received meanwhile
+     */
+    private function errorLogOf(Closure $run): array
+    {
+        $file = (string) tempnam(sys_get_temp_dir(), 'kc-runtime-');
+        $previous = ini_set('error_log', $file);
+
+        try {
+            $run();
+            $lines = file($file, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+            self::assertIsArray($lines);
+
+            return $lines;
+        } finally {
+            ini_set('error_log', (string) $previous);
+            unlink($file);
+        }
     }
 }

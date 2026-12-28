@@ -256,7 +256,7 @@ $runtime->addLifecycleHook(new class implements WorkerLifecycleHook {
 });
 ```
 
-A handler exception is logged at `error` with the Throwable under the PSR-3 `exception` key and answered with `{"error":"Internal Server Error"}` — the client never sees details. `$runtime->metrics()` returns handled/failed counts, failure rate, uptime, peak memory and mean request duration for the worker.
+A handler exception is logged at `error` with the Throwable under the PSR-3 `exception` key and answered with `{"error":"Internal Server Error"}` — the client never sees details. When the logger or the error handler itself throws, the request is still answered and the worker goes on, but that record is lost: PHP's error log names the first such failure of the worker (under PHP-FPM, of the request) by class, file and line, so watch that log too. `$runtime->metrics()` returns handled/failed counts, failure rate, uptime, peak memory and mean request duration for the worker.
 
 ## Error handler
 

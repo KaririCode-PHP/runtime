@@ -62,7 +62,7 @@ Runtime::run(handler): never
 
 1. `RequestBegin` and `RequestEnd` are emitted once per request, `RequestEnd` even when restoration fails.
 2. Every served request counts toward `requestsServed`, `maxRequests` and `avgRequestMs` (mean over handled + failed).
-3. A handler exception is logged at `error` with the Throwable under the PSR-3 `exception` key, emits `RequestFailed`, and is answered with `{"error":"Internal Server Error"}`. Details never reach the client (CWE-209, OWASP A05:2021).
+3. A handler exception is logged at `error` with the Throwable under the PSR-3 `exception` key, emits `RequestFailed`, and is answered with `{"error":"Internal Server Error"}`. Details never reach the client (CWE-209, OWASP A05:2021). The answer does not depend on the logger, the error handler or a hook: what they throw is caught (§8).
 4. `RequestSandbox::after()` restores every service, then raises RT_9430 if any failed; the exception ends the worker. A service registered between `before()` and `after()` is captured by `register()` and restored with the others; an identifier that `before()` captured keeps that snapshot when its service is replaced; no snapshot outlives `after()` (ADR-012). What a service held before it was registered is taken as clean.
 5. Requests in one process are strictly sequential (precondition of the sandbox; Swoole enforces it with `enable_coroutine => false`).
 
@@ -109,7 +109,7 @@ With an error handler (4.1.0, ADR-009), what the runtime does not catch is the n
 | `MemoryLimitExceeded` | `worker.memory_limit_exceeded` | memory recycle |
 | `Stopping` | `worker.stopping` | every exit path (recycle, server shutdown) |
 
-PSR-3 records: `error` (handler failure without an error handler, hook failure, with `exception`), `warning` (malformed RoadRunner payload), `info` (recycle reason, memory, uptime), `debug` (every event). `RuntimeResult` provides handled/failed counts, failure rate, uptime, peak memory and mean duration. Traces and profiles are delegated to hooks and PSR-15 middleware: the package stays free of non-PSR dependencies.
+PSR-3 records: `error` (handler failure without an error handler, hook failure, with `exception`), `warning` (malformed RoadRunner payload), `info` (recycle reason, memory, uptime), `debug` (every event). When the logger or the error handler itself throws, that record is lost and the worker goes on; the first such failure of a worker (under PHP-FPM, of a request) is named in PHP's error log by class, file and line, without its message. `RuntimeResult` provides handled/failed counts, failure rate, uptime, peak memory and mean duration. Traces and profiles are delegated to hooks and PSR-15 middleware: the package stays free of non-PSR dependencies.
 
 ## 9. HTTP Boundary
 
