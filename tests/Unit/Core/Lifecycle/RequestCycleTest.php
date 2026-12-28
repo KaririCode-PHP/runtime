@@ -14,6 +14,7 @@ use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
 use KaririCode\Runtime\Tests\Fixture\StatefulService;
 use LogicException;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
@@ -60,6 +61,7 @@ final class RequestCycleTest extends TestCase
         self::assertSame(0, $this->cycle->requestsFailed);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function failedRequestIsLoggedAnsweredAndStillIsolated(): void
     {
@@ -109,6 +111,7 @@ final class RequestCycleTest extends TestCase
         self::assertLessThan(2.5 * 1000, $metrics->avgRequestMs, 'average must be per served request');
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function requestEndIsEmittedEvenWhenRestoreFails(): void
     {
@@ -144,6 +147,7 @@ final class RequestCycleTest extends TestCase
         self::assertGreaterThanOrEqual(9.0, $this->cycle->metrics(DriverType::PhpFpm)->avgRequestMs);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aFailingErrorResponseStillRestoresAndEndsTheRequest(): void
     {
@@ -169,6 +173,7 @@ final class RequestCycleTest extends TestCase
         self::assertSame(1, $this->hook->count(WorkerEvent::RequestEnd));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aServiceBuiltDuringAFailedRequestIsIsolatedFromTheNextOne(): void
     {

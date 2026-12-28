@@ -7,6 +7,7 @@ namespace KaririCode\Runtime\Tests\Unit\Enum;
 use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Exception\ConfigurationException;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -21,6 +22,7 @@ final class DriverTypeTest extends TestCase
         );
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function unknownDriverRaisesCodedError(): void
     {
@@ -59,6 +61,7 @@ final class DriverTypeTest extends TestCase
         self::assertSame(DriverType::RoadRunner, DriverType::autoDetect(new Environment(['RR_MODE' => 'http'])));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function nonHttpRoadRunnerWorkerIsRejected(): void
     {

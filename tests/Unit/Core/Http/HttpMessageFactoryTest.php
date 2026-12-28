@@ -8,6 +8,7 @@ use KaririCode\Runtime\Core\Http\HttpMessageFactory;
 use KaririCode\Runtime\Tests\Fixture\SapiHeaders;
 use KaririCode\Http\Core\Message\Response;
 use KaririCode\Http\Core\Message\Stream;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\StreamInterface;
@@ -76,6 +77,24 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame('2', $request->getProtocolVersion());
         self::assertSame(['session' => 's1'], $request->getCookieParams());
         self::assertSame('{"sku":42}', (string) $request->getBody());
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function aRequestHeaderNeverReplacesTheClientAddress(): void
+    {
+        $request = $this->factory->fromSwoole(
+            server: ['request_method' => 'GET', 'request_uri' => '/', 'remote_addr' => '203.0.113.7'],
+            headers: ['host' => 'api.example.com', 'x-forwarded-for' => '10.0.0.1', 'remote-addr' => '127.0.0.1', 'remote_addr' => '127.0.0.1'],
+            cookies: [],
+            query: [],
+            parsedBody: null,
+            files: [],
+            body: '',
+        );
+
+        self::assertSame('203.0.113.7', $request->getServerParams()['REMOTE_ADDR']);
+        self::assertSame('10.0.0.1', $request->getHeaderLine('X-Forwarded-For'));
     }
 
     #[Test]
@@ -221,6 +240,7 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame(200, SapiHeaders::$status);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function strayOutputAfterFromGlobalsIsDiscardedByEmit(): void
     {
@@ -232,6 +252,7 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame('body', (string) ob_get_clean());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function emitServerErrorAfterHeadersWereSentDropsTheApplicationsBuffers(): void
     {

@@ -470,7 +470,7 @@ composer install && kcode init   # the runtime, then the toolchain pinned in dev
 composer check                   # style, PHPStan max, Psalm 1, complexity, the three suites, mutation
 composer test                    # unit, integration (PHP's built-in server) and conformance suites
 composer mutation                # Infection: MSI ≥ 80
-composer security                # validate, audit of both locks, secret scan
+composer security                # validate, audit of both locks, secret scan, fail-closed tests
 composer sbom                    # CycloneDX 1.5
 composer perf-cachegrind         # the instruction lane of §13.4, under Valgrind (ADR-011)
 ```

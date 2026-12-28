@@ -9,6 +9,7 @@ use KaririCode\Runtime\Configuration\Environment;
 use KaririCode\Runtime\Exception\ConfigurationException;
 use KaririCode\Runtime\Exception\InvalidEnvironmentValueException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -61,6 +62,7 @@ final class EnvironmentTest extends TestCase
         self::assertSame(7, $env->integer('MISSING', 7));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function malformedIntegerIsRejectedInsteadOfBecomingZero(): void
     {
@@ -92,6 +94,7 @@ final class EnvironmentTest extends TestCase
         self::assertSame($expected, new Environment(['FLAG' => $value])->boolean('FLAG', !$expected));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function malformedBooleanIsRejected(): void
     {

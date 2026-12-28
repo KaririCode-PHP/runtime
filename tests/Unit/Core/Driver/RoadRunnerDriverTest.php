@@ -19,6 +19,7 @@ use KaririCode\Runtime\ValueObject\WorkerConfig;
 use LogicException;
 use KaririCode\Http\Core\Message\Response;
 use KaririCode\Http\Core\Message\ServerRequest;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
@@ -50,6 +51,7 @@ final class RoadRunnerDriverTest extends TestCase
         self::assertSame(1, $this->hook->count(WorkerEvent::Stopping));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function malformedPayloadGets400AndServingContinues(): void
     {
@@ -65,6 +67,7 @@ final class RoadRunnerDriverTest extends TestCase
         self::assertCount(1, $this->logger->recordsAt(LogLevel::WARNING));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function handlerFailureAnswersGeneric500WithoutLeakingTheException(): void
     {
@@ -152,6 +155,7 @@ final class RoadRunnerDriverTest extends TestCase
         self::assertGreaterThanOrEqual(3, gc_status()['runs'] - $runs);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function servingOutsideRoadRunnerFailsInsteadOfConnecting(): void
     {

@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -113,6 +114,7 @@ final class CliServerTest extends TestCase
         self::assertSame(md5(str_repeat('0123456789abcdef', 65536)), md5($response['body']));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function failureAnswersGeneric500WithoutDetails(): void
     {

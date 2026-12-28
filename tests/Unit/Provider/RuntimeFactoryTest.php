@@ -12,6 +12,7 @@ use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\InMemoryContainer;
 use KaririCode\Runtime\Tests\Fixture\RecordingErrorHandler;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LoggerInterface;
@@ -61,6 +62,7 @@ final class RuntimeFactoryTest extends TestCase
         self::assertSame(0, $errors->installations, 'run() installs it');
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsAnErrorHandlerEntryOfTheWrongType(): void
     {
@@ -74,6 +76,7 @@ final class RuntimeFactoryTest extends TestCase
         (new RuntimeFactory())($container);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsEntriesOfTheWrongType(): void
     {
@@ -86,6 +89,7 @@ final class RuntimeFactoryTest extends TestCase
         (new RuntimeFactory())($container);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsALoggerEntryOfTheWrongType(): void
     {

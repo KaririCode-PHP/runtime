@@ -19,6 +19,9 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 - Verify both CI installers against their pinned signed tag, source commit,
   PHAR digest and attestation; retain the pinned HTTP integration checks.
 
+- The tests that check a refusal form the group `fail-closed`, which
+  `composer security` runs.
+
 ### Documentation
 
 - The README opens with what the library is for, its use cases and its feature

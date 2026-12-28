@@ -10,6 +10,7 @@ use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
 use KaririCode\Runtime\Tests\Fixture\StatefulService;
 use LogicException;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -30,6 +31,7 @@ final class RequestSandboxTest extends TestCase
         self::assertSame(1, $sandbox->cyclesCompleted);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function restoresEveryServiceBeforeReportingFailures(): void
     {
@@ -100,6 +102,7 @@ final class RequestSandboxTest extends TestCase
         self::assertSame(['user' => null], $kept->state);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function theFirstFailureIsThePreviousException(): void
     {
@@ -201,6 +204,7 @@ final class RequestSandboxTest extends TestCase
         self::assertSame(0, $service->restores);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aFailingRestoreStillRestoresTheServicesRegisteredDuringTheRequest(): void
     {
@@ -227,6 +231,7 @@ final class RequestSandboxTest extends TestCase
         self::assertSame(['tenant' => null], $late->state);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aServiceWhoseStateCannotBeCapturedIsNotRegistered(): void
     {
