@@ -87,6 +87,34 @@ final class RequestCycleTest extends TestCase
         self::assertCount(1, $this->logger->recordsAt(LogLevel::ERROR));
     }
 
+    #[Group('fail-closed')]
+    #[Test]
+    public function aRequestWhoseStateCannotBeCapturedNeverReachesTheHandler(): void
+    {
+        $service = new StatefulService(['user' => null], failOnSnapshot: true);
+        $this->sandbox->register('auth', $service);
+        $handled = 0;
+        $refused = 0;
+        $handle = static function () use (&$handled): void {
+            ++$handled;
+        };
+        $respondWithServerError = static function () use (&$refused): void {
+            ++$refused;
+        };
+
+        $this->cycle->run($handle, $respondWithServerError);
+
+        self::assertSame([0, 1], [$handled, $refused]);
+        self::assertSame(1, $this->cycle->requestsFailed);
+        self::assertCount(1, $this->logger->recordsAt(LogLevel::ERROR));
+
+        $service->failOnSnapshot = false;
+        $this->cycle->run($handle, $respondWithServerError);
+
+        self::assertSame([1, 1], [$handled, $refused], 'the next request is served');
+        self::assertSame(['user' => null], $service->state);
+    }
+
     #[Test]
     public function failedRequestsCountTowardServedRequests(): void
     {

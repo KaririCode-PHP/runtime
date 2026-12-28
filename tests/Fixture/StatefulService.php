@@ -18,10 +18,15 @@ final class StatefulService implements Sandboxable
     public function __construct(
         public array $state = [],
         private readonly bool $failOnRestore = false,
+        public bool $failOnSnapshot = false,
     ) {}
 
     public function snapshot(): SandboxSnapshot
     {
+        if ($this->failOnSnapshot) {
+            throw new RuntimeException('snapshot exploded');
+        }
+
         return SandboxSnapshot::capture(self::class, $this->state);
     }
 
