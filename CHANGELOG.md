@@ -19,6 +19,9 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
   of its body that PHP still held. Headers that your front controller sets
   itself with `header()` stay on the 500. Once output has left PHP, the response
   is cut, as before: read what can fail before you return the response.
+- Under Swoole, the JSON 500 for a response whose body stream fails no longer
+  carries the headers of that response: the driver reads the body before it sets
+  the status and the headers.
 - A handler that leaves an output buffer open which PHP does not let go, such as
   `ob_gzhandler` after `ob_flush()`, no longer keeps a PHP-FPM or FrankenPHP
   worker busy for ever: the request is answered, and what that buffer holds is

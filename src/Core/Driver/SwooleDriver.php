@@ -38,6 +38,10 @@ use Swoole\Http\Server;
 // Multi-value headers are passed to Response::header() as one array:
 // repeated calls with the same key overwrite, which would drop all but
 // the last Set-Cookie. Selection is always explicit (never detected).
+//
+// The whole body is read before the status and the headers are set:
+// Swoole keeps them until end(), so a body that failed after them would
+// leave them in the generic 500.
 // ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -173,19 +177,21 @@ final class SwooleDriver implements RuntimeDriver
 
     private function write(Response $response, ResponseInterface $psrResponse): void
     {
-        $response->status($psrResponse->getStatusCode(), $psrResponse->getReasonPhrase());
-
-        foreach ($psrResponse->getHeaders() as $name => $values) {
-            $response->header((string) $name, $values);
-        }
-
         $body = $psrResponse->getBody();
 
         if ($body->isSeekable()) {
             $body->rewind();
         }
 
-        $response->end($body->getContents());
+        $content = $body->getContents();
+
+        $response->status($psrResponse->getStatusCode(), $psrResponse->getReasonPhrase());
+
+        foreach ($psrResponse->getHeaders() as $name => $values) {
+            $response->header((string) $name, $values);
+        }
+
+        $response->end($content);
         $this->responseEnded = true;
     }
 

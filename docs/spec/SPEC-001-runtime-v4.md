@@ -122,6 +122,8 @@ PSR-3 records: `error` (handler failure without an error handler, hook failure, 
 3. The body streams in 8 KiB chunks after `rewind()`; nothing is sent twice once headers are out.
 4. When the body fails while it is sent and no output has left PHP, `emit()` removes the headers it had set, by name, and `emitServerError()` empties the output buffer before it writes the generic 500. Headers set with `header()` by the front controller or the application stay. Once output has left PHP (with `output_buffering=0` from the first chunk on, else when that buffer is full), the response is cut and nothing more is sent.
 
+**Swoole emission.** The driver reads the whole body, then sets the status and the headers, each with the list of its values, and `end()` sends all of it: a body that fails leaves nothing in the generic 500.
+
 ## 10. Server Configuration
 
 **FrankenPHP (worker mode)** — without the `worker` directive FrankenPHP runs in classic mode and the PHP-FPM driver is used:
