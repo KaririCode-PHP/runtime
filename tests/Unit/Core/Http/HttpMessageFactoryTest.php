@@ -335,13 +335,20 @@ final class HttpMessageFactoryTest extends TestCase
     #[Test]
     public function aBufferThatPhpDoesNotCleanKeepsWhatItHolds(): void
     {
+        SapiHeaders::record();
         error_clear_last();
-        ob_start(static fn(string $output): string => $output, 0, PHP_OUTPUT_HANDLER_REMOVABLE);
-        echo 'before the request ';
-        $this->factory->fromGlobals();
-        $this->factory->emitServerError();
 
-        self::assertSame('before the request {"error":"Internal Server Error"}', (string) ob_get_clean());
+        try {
+            ob_start(static fn(string $output): string => $output, 0, PHP_OUTPUT_HANDLER_REMOVABLE);
+            echo 'before the request ';
+            $this->factory->fromGlobals();
+            $this->factory->emitServerError();
+            $output = (string) ob_get_clean();
+        } finally {
+            SapiHeaders::stop();
+        }
+
+        self::assertSame('before the request {"error":"Internal Server Error"}', $output);
         self::assertNull(error_get_last(), 'ob_clean() on such a buffer raises a notice');
     }
 

@@ -33,7 +33,7 @@ final class CliServerTest extends TestCase
         self::$port = (int) substr($name, (int) strrpos($name, ':') + 1);
 
         $process = proc_open(
-            [PHP_BINARY, '-d', 'output_buffering=0', '-d', 'display_errors=1', '-S', '127.0.0.1:' . self::$port, __DIR__ . '/Fixture/front-controller.php'],
+            [PHP_BINARY, '-d', 'output_buffering=0', '-d', 'display_errors=0', '-S', '127.0.0.1:' . self::$port, __DIR__ . '/Fixture/front-controller.php'],
             [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
             $pipes,
         );

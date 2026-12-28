@@ -13,6 +13,7 @@ use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\CallbackHandler;
 use KaririCode\Runtime\Tests\Fixture\FrankenPhpSimulator;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
+use KaririCode\Runtime\Tests\Fixture\SapiHeaders;
 use KaririCode\Runtime\Tests\Fixture\ThrowingLogger;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use LogicException;
@@ -85,12 +86,14 @@ final class FrankenPhpDriverTest extends TestCase
         $this->driver = new FrankenPhpDriver(new RequestSandbox(), new WorkerLifecycle(new ThrowingLogger()), new HttpMessageFactory());
         $requests = 0;
         $errorLog = ini_set('error_log', '/dev/null');
+        SapiHeaders::record();
 
         try {
             $output = $this->serve(new CallbackHandler(static function () use (&$requests): Response {
                 return ++$requests === 2 ? throw new LogicException('down') : new Response(200, '', [], Stream::fromString("ok;"));
             }));
         } finally {
+            SapiHeaders::stop();
             ini_set('error_log', (string) $errorLog);
         }
 
