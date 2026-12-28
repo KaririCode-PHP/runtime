@@ -29,6 +29,18 @@ function header(string $header, bool $replace = true, int $response_code = 0): v
     SapiHeaders::$headers[] = [$header, $replace, $response_code];
 }
 
+function header_remove(string $name): void
+{
+    if (!SapiHeaders::$recording) {
+        \header_remove($name);
+
+        return;
+    }
+
+    SapiHeaders::$removals[] = $name;
+    SapiHeaders::$headers = array_values(array_filter(SapiHeaders::$headers, static fn(array $header): bool => stripos($header[0], $name . ':') !== 0));
+}
+
 function http_response_code(int $response_code = 0): int|bool
 {
     if (!SapiHeaders::$recording) {

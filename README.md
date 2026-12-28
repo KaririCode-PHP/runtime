@@ -365,6 +365,7 @@ Malformed values fail at boot (RT_9402) instead of silently becoming defaults. W
 
 - Failures are recorded only when you pass a PSR-3 logger or an error handler: without either, a failed request answers 500 and leaves no trace ([Lifecycle hooks and observability](#lifecycle-hooks-and-observability)).
 - The unit tests simulate FrankenPHP, RoadRunner and Swoole, and the integration tests drive PHP's built-in server: try your own server configuration before production ([CONTRIBUTING.md](CONTRIBUTING.md)).
+- Under PHP-FPM and FrankenPHP a response body is sent in chunks. When its stream fails after output has left PHP (with `output_buffering` off, after the first chunk), the response is cut and the client does not get the JSON 500: read what can fail in the handler, before you return the response ([SPEC-001 §9](docs/spec/SPEC-001-runtime-v4.md)).
 - Swoole workers recycle by request count only; `KARIRICODE_MEMORY_LIMIT_MB` has no effect there. Each response body is read into memory before it is sent ([SPEC-001 §4](docs/spec/SPEC-001-runtime-v4.md)).
 - Swoole listens on `0.0.0.0:8000`, every network interface, unless `KARIRICODE_LISTEN` says otherwise ([SECURITY.md](SECURITY.md)).
 - Memory is checked after a response, so one request can still reach PHP's `memory_limit`. Request timeouts belong to the server ([ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).

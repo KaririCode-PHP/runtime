@@ -125,6 +125,27 @@ final class CliServerTest extends TestCase
         self::assertSame('{"error":"Internal Server Error"}', $response['body']);
     }
 
+    #[Group('fail-closed')]
+    #[Test]
+    public function aBodyThatFailsWhileItIsSentLeavesNothingInTheGeneric500(): void
+    {
+        $response = $this->get('/buffered/broken-body');
+
+        self::assertSame(500, $response['status']);
+        self::assertSame('{"error":"Internal Server Error"}', $response['body']);
+        self::assertSame([], preg_grep('/\A(Set-Cookie|Cache-Control|Content-Length):/i', $response['headers']));
+        self::assertContains('X-Frame-Options: DENY', $response['headers'], 'what the front controller set itself stays');
+    }
+
+    #[Test]
+    public function aBodyThatFailsAfterItsFirstBytesLeftIsCut(): void
+    {
+        $response = $this->get('/broken-body');
+
+        self::assertSame(200, $response['status']);
+        self::assertSame('first row;', $response['body']);
+    }
+
     #[Test]
     public function aBufferThatCannotBeRemovedDoesNotHoldUpTheResponse(): void
     {
