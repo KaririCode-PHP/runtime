@@ -117,7 +117,7 @@ PSR-3 records: `error` (handler failure without an error handler, hook failure, 
 
 **SAPI emission** (FrankenPHP, PHP-FPM), after laminas-httphandlerrunner:
 
-1. `fromGlobals()` records the output-buffer level and opens a request buffer; stray output is discarded before emission (with `output_buffering=0`, the default without php.ini, one stray byte would otherwise send the headers).
+1. `fromGlobals()` records the output-buffer level and opens a request buffer; stray output is discarded before emission (with `output_buffering=0`, the default without php.ini, one stray byte would otherwise send the headers). A buffer that PHP does not let go (`ob_gzhandler` after its first flush, or one opened without `PHP_OUTPUT_HANDLER_REMOVABLE`) stays open, and what it holds is the beginning of the body.
 2. Headers are sent with the status as `header()`'s third argument; the first value replaces, except `Set-Cookie`, which always appends. `http_response_code()` is set last: PHP turns a `Location` response into 302 unless the status is already 201/3xx.
 3. The body streams in 8 KiB chunks after `rewind()`; nothing is sent twice once headers are out.
 

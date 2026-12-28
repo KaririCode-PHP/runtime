@@ -11,6 +11,13 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
   request left (its tenant, for example) for every later request of the worker
   (ADR-012).
 
+### Fixed
+
+- A handler that leaves an output buffer open which PHP does not let go, such as
+  `ob_gzhandler` after `ob_flush()`, no longer keeps a PHP-FPM or FrankenPHP
+  worker busy for ever: the request is answered, and what that buffer holds is
+  the beginning of the body. Close such a buffer in the code that opens it.
+
 ### Changed
 
 - Adopt KaririCode DevKit 1.14.0 and its first-party cognitive

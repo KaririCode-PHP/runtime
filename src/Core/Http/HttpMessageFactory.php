@@ -270,10 +270,22 @@ final class HttpMessageFactory
         }
     }
 
+    /**
+     * Stops at a buffer that PHP does not let go, such as ob_gzhandler
+     * after its first flush: what it holds stays part of the response.
+     */
     private function discardApplicationBuffers(): void
     {
-        while (ob_get_level() > $this->bufferBaseline) {
+        while (ob_get_level() > $this->bufferBaseline && self::bufferAllows(PHP_OUTPUT_HANDLER_REMOVABLE)) {
             ob_end_clean();
         }
+    }
+
+    /** Whether PHP lets the innermost output buffer be removed; false without a buffer. */
+    private static function bufferAllows(int $flag): bool
+    {
+        $status = ob_get_status();
+
+        return isset($status['flags']) && is_int($status['flags']) && ($status['flags'] & $flag) !== 0;
     }
 }
