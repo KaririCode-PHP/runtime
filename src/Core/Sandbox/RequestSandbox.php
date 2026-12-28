@@ -163,8 +163,12 @@ final class RequestSandbox
      */
     public function after(array $snapshots): void
     {
-        $snapshots += $this->lateSnapshots;
-        $this->lateSnapshots = [];
+        // Adding even an empty array copies the caller's list.
+        if ($this->lateSnapshots !== []) {
+            $snapshots += $this->lateSnapshots;
+            $this->lateSnapshots = [];
+        }
+
         $this->requestOpen = false;
         $failedIds = [];
         $firstFailure = null;
