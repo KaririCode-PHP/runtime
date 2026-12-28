@@ -32,9 +32,10 @@ use KaririCode\Runtime\Exception\InvalidWorkerSettingException;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * The settings of a worker, each honoured by the drivers listed above:
- * driver, worker count, requests and memory before recycling, listen
- * address and HTTP/2.
+ * Says how a worker serves and when it is replaced: the driver; the requests
+ * (FrankenPHP, RoadRunner and Swoole) and the memory (FrankenPHP and RoadRunner)
+ * before recycling; and, for Swoole only, the worker count, the listen address and
+ * HTTP/2.
  *
  * Preconditions: workers ≥ 1, maxRequests ≥ 0, memoryLimitMb ≥ 0 and a
  * valid listen address (RT_9410, RT_9411); fromEnvironment() reads the

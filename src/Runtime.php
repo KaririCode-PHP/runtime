@@ -50,9 +50,10 @@ use Psr\Log\NullLogger;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * The composition root of a worker: resolves the driver, wires the shared
- * sandbox and lifecycle, serves until the driver's loop ends and exits so
- * the process manager starts a fresh worker.
+ * Serves one PSR-15 application on the server that started the process, PHP-FPM or
+ * a persistent worker, and ends the process when the worker must be replaced. It
+ * is the composition root: it resolves the driver and wires the shared sandbox
+ * and lifecycle.
  *
  * Preconditions: a detected or explicit driver must have its requirements,
  * or boot() fails with RT_9401; there is no fallback driver. A custom
@@ -60,8 +61,9 @@ use Psr\Log\NullLogger;
  *
  * Thread-safety: one instance per worker process.
  *
- * Side effects: run() installs the error handler, when there is one,
- * serves requests and ends the process with exit(0).
+ * Side effects: boot() reads the KARIRICODE_* variables when no WorkerConfig is
+ * given; run() installs the error handler, when there is one, serves requests and
+ * ends the process with exit(0).
  *
  * Example:
  *

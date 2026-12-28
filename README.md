@@ -89,9 +89,9 @@ and routing and middleware to the handler, for example with
   `KARIRICODE_RUNTIME_DRIVER`. Swoole must be named. A driver whose requirements
   are missing stops the boot and says what is missing.
   [Drivers and detection](#drivers-and-detection)
-- **Request state.** Services that implement `Sandboxable` are captured before a
-  request and restored after it, also when the request failed. A worker that
-  cannot restore a service ends.
+- **Request state.** Services that implement `Sandboxable` and that you register in
+  the sandbox are captured before a request and restored after it, also when the
+  request failed. A worker that cannot restore a service ends.
   [Request state](#requestsandbox--per-request-state-isolation)
 - **Recycling.** By number of requests under the three worker servers, and by
   memory under FrankenPHP and RoadRunner. [Worker recycling](#worker-recycling)
@@ -237,7 +237,7 @@ final class TenantContext implements Sandboxable
 }
 ```
 
-Snapshot only request state (tenant, identity, locale), not caches or connection pools meant to persist. If any `restore()` fails, every other service is still restored and the worker ends with RT_9430. Requests in one process run strictly one at a time; under Swoole this is why coroutines are disabled ([ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md)).
+Register each service before `run()`: one registered during a request is not restored after it, and what that request left is the state the next ones start from. Snapshot only request state (tenant, identity, locale), not caches or connection pools meant to persist. If any `restore()` fails, every other service is still restored and the worker ends with RT_9430. Requests in one process run strictly one at a time; under Swoole this is why coroutines are disabled ([ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md)).
 
 ## Lifecycle hooks and observability
 
@@ -369,7 +369,7 @@ Malformed values fail at boot (RT_9402) instead of silently becoming defaults. W
 - Memory is checked after a response, so one request can still reach PHP's `memory_limit`. Request timeouts belong to the server ([ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).
 - One request at a time per worker process: coroutine concurrency inside a process is not supported, and Swoole runs with coroutines off; concurrency comes from worker processes ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md)).
 - Swoole is never detected: it runs only with `KARIRICODE_RUNTIME_DRIVER=swoole` ([ADR-001](docs/adr/ADR-001-driver-abstraction.md)).
-- Workers recycle by memory threshold; state a service keeps outside the request sandbox survives between requests until the worker recycles ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).
+- Workers recycle by memory threshold; state a service keeps outside the request sandbox, or that it registers only during a request, survives between requests until the worker recycles ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).
 - The process-level net is opt-in: without an error handler, a PHP warning in a request stays a warning and a fatal error is left to PHP. With one, the generic 500 still carries no correlation ID; the report does ([ADR-009](docs/adr/ADR-009-the-error-handler.md)).
 
 ## Architecture

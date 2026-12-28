@@ -30,7 +30,8 @@ use Throwable;
  *
  * Preconditions: requests run strictly one after another in the process
  * (ADR-006); an identifier names one service, and registering it again
- * replaces that service.
+ * replaces that service. Register services before the worker serves: one
+ * registered during a request is not restored after it.
  *
  * Thread-safety: process-wide; not for interleaved requests such as
  * Swoole coroutines.
