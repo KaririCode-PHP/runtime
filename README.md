@@ -10,9 +10,24 @@
 
 Keeps a PSR-15 application booted between requests on FrankenPHP, RoadRunner or Swoole, or runs it on PHP-FPM.
 
+Under PHP-FPM the application is built again for every request: autoloading,
+container, configuration, routes. A worker server builds it once and keeps it in
+memory, which brings two new problems: what one request leaves behind can reach
+the next, and memory grows. This library runs one PSR-15 handler under both
+models from the same front controller, puts registered state back after each
+request and replaces a worker after a number of requests or above a memory
+threshold. Use it to keep an API or a site booted between requests, to move an
+existing PSR-15 application from PHP-FPM to a worker server without a second
+entry point, or to serve many tenants from one worker without mixing them.
+
+It works with any PSR-15 handler, without a framework. Each driver needs its
+server (FrankenPHP, RoadRunner, the Swoole extension or a PHP SAPI) and
+`kariricode/http`, which builds the PSR-7 messages.
+
 ## Contents
 
 - [Overview](#overview)
+- [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
 - [Usage](#usage)
@@ -39,12 +54,69 @@ Keeps a PSR-15 application booted between requests on FrankenPHP, RoadRunner or 
 
 ## Overview
 
-Under PHP-FPM every request pays the full bootstrap: autoloading, container build, configuration, routes. Worker runtimes pay it once per worker and then serve many requests from the same process. What you gain is the bootstrap cost removed from each request, so it depends on how heavy your bootstrap is — measure it with your own application.
+`Runtime::boot()` finds out which server started the process and prepares the
+matching driver. `run()` then serves requests until the server or a recycling
+rule ends the worker. Every driver uses the same steps: capture the registered
+state, call your handler, send the response, record a failure if there was one,
+restore the state. What you gain is the bootstrap time removed from each request,
+so it depends on how heavy your bootstrap is: measure it with your own
+application.
 
-A persistent process brings two obligations this package handles for you:
+| You want to | Use | See |
+|---|---|---|
+| run one front controller on PHP-FPM and on a worker server | `Runtime::boot()->run($handler)` | [Usage](#usage) |
+| choose between FrankenPHP, RoadRunner and Swoole | the driver table | [Drivers and detection](#drivers-and-detection) |
+| keep the tenant, user or locale of one request out of the next | `RequestSandbox` | [Request state](#requestsandbox--per-request-state-isolation) |
+| replace a worker before a slow leak fills its memory | request and memory limits | [Worker recycling](#worker-recycling) |
+| log failures, count requests or react when a worker stops | a PSR-3 logger, `metrics()` and lifecycle hooks | [Lifecycle hooks and observability](#lifecycle-hooks-and-observability) |
+| report warnings and fatal errors too, with a correlation ID | an error handler | [Error handler](#error-handler) |
+| run on a server that is not in the list | a driver of your own | [Framework integration and custom drivers](#framework-integration-and-custom-drivers) |
 
-- **State isolation** — `RequestSandbox` restores request-scoped state after every request.
-- **Worker hygiene** — recycling by request count or memory, generic error responses, and PSR-3 logging of every failure.
+**Boundaries.** The application says which services hold request state; statics,
+globals and services it does not register keep what a request left in them. The
+server owns the number of processes (except under Swoole), request timeouts, TLS
+and static files. The runtime serves HTTP requests only: background jobs belong
+to a queue such as [`kariricode/queue`](https://github.com/KaririCode-PHP/queue),
+and routing and middleware to the handler, for example with
+[`kariricode/http`](https://github.com/KaririCode-PHP/http).
+
+## Features
+
+- **Four drivers.** FrankenPHP worker mode, RoadRunner's http plugin, Swoole (or
+  OpenSwoole 22+), and one request per execution on PHP-FPM, CGI, mod_php or
+  FrankenPHP classic mode. [Drivers and detection](#drivers-and-detection)
+- **Detection without a silent fallback.** The driver is detected, or named in
+  `KARIRICODE_RUNTIME_DRIVER`. Swoole must be named. A driver whose requirements
+  are missing stops the boot and says what is missing.
+  [Drivers and detection](#drivers-and-detection)
+- **Request state.** Services that implement `Sandboxable` are captured before a
+  request and restored after it, also when the request failed. A worker that
+  cannot restore a service ends.
+  [Request state](#requestsandbox--per-request-state-isolation)
+- **Recycling.** By number of requests under the three worker servers, and by
+  memory under FrankenPHP and RoadRunner. [Worker recycling](#worker-recycling)
+- **Failed requests.** The client receives a fixed JSON 500 without details, and
+  the exception goes to your PSR-3 logger. RoadRunner requests that cannot be
+  decoded receive a 400.
+  [Lifecycle hooks and observability](#lifecycle-hooks-and-observability)
+- **Lifecycle events.** Six events, from the start of the worker to its stop, for
+  your own hooks. A hook that fails is logged and does not stop the request.
+  [Lifecycle hooks and observability](#lifecycle-hooks-and-observability)
+- **Worker metrics.** Requests handled and failed, failure rate, uptime, peak
+  memory and mean duration, for the current worker.
+  [Lifecycle hooks and observability](#lifecycle-hooks-and-observability)
+- **Error handler.** Optional: any implementation of the `ErrorHandler` interface
+  of `kariricode/contract` also covers PHP warnings and fatal errors.
+  [Error handler](#error-handler)
+- **Settings.** Environment variables read strictly, a `WorkerConfig` object, or
+  the `EnvironmentResolver` your application already uses.
+  [Environment variables](#environment-variables)
+- **Containers.** A factory for any PSR-11 container and a service provider for
+  the containers of `kariricode/contract`; `kariricode/framework` registers it
+  by itself. [Framework integration](#framework-integration-and-custom-drivers)
+- **Your own driver.** An interface, the shared request steps and the PSR-7
+  conversion, for a server the package does not cover.
+  [Custom drivers](#framework-integration-and-custom-drivers)
 
 ## Requirements
 
@@ -74,16 +146,49 @@ The package itself depends only on PSR interfaces, kariricode/contract and karir
 
 ## Usage
 
+Save this as `index.php` beside `composer.json` and run `php index.php`: it
+prints `Hello from KaririCode Runtime`. No worker server is there to detect, so the
+driver for one request per execution serves it.
+
 ```php
-// illustrative — the front controller public/index.php of your application
 <?php
-// public/index.php
+
 declare(strict_types=1);
 
+require 'vendor/autoload.php';
+
+use KaririCode\Http\Core\Factory\HttpFactory;
+use KaririCode\Runtime\Runtime;
+use Psr\Http\Message\ResponseInterface;
+use Psr\Http\Message\ServerRequestInterface;
+use Psr\Http\Server\RequestHandlerInterface;
+
+$app = new class implements RequestHandlerInterface {
+    public function handle(ServerRequestInterface $request): ResponseInterface
+    {
+        $response = new HttpFactory()->createResponse(200);
+        $response->getBody()->write("Hello from KaririCode Runtime\n");
+
+        return $response;
+    }
+};
+
+$runtime = Runtime::boot();                 // detects the driver, reads KARIRICODE_*
+register_shutdown_function(static function () use ($runtime): void {
+    assert($runtime->metrics()->requestsHandled === 1);
+});
+$runtime->run($app);                        // serves, then ends the process
+```
+
+`php -S localhost:8000 index.php` serves the same file over HTTP.
+
+### Front controller of an application
+
+```php
+// illustrative — public/index.php of your application, with its bootstrap file
 use KaririCode\Runtime\Runtime;
 
 require dirname(__DIR__) . '/vendor/autoload.php';
-
 $app = require dirname(__DIR__) . '/bootstrap/app.php'; // PSR-15 handler, booted once
 
 $runtime = Runtime::boot();                              // detects the driver, reads KARIRICODE_*
@@ -257,6 +362,11 @@ Malformed values fail at boot (RT_9402) instead of silently becoming defaults. W
 
 ## Limits
 
+- Failures are recorded only when you pass a PSR-3 logger or an error handler: without either, a failed request answers 500 and leaves no trace ([Lifecycle hooks and observability](#lifecycle-hooks-and-observability)).
+- The unit tests simulate FrankenPHP, RoadRunner and Swoole, and the integration tests drive PHP's built-in server: try your own server configuration before production ([CONTRIBUTING.md](CONTRIBUTING.md)).
+- Swoole workers recycle by request count only; `KARIRICODE_MEMORY_LIMIT_MB` has no effect there. Each response body is read into memory before it is sent ([SPEC-001 §4](docs/spec/SPEC-001-runtime-v4.md)).
+- Swoole listens on `0.0.0.0:8000`, every network interface, unless `KARIRICODE_LISTEN` says otherwise ([SECURITY.md](SECURITY.md)).
+- Memory is checked after a response, so one request can still reach PHP's `memory_limit`. Request timeouts belong to the server ([ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).
 - One request at a time per worker process: coroutine concurrency inside a process is not supported, and Swoole runs with coroutines off; concurrency comes from worker processes ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md)).
 - Swoole is never detected: it runs only with `KARIRICODE_RUNTIME_DRIVER=swoole` ([ADR-001](docs/adr/ADR-001-driver-abstraction.md)).
 - Workers recycle by memory threshold; state a service keeps outside the request sandbox survives between requests until the worker recycles ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).
@@ -264,7 +374,7 @@ Malformed values fail at boot (RT_9402) instead of silently becoming defaults. W
 
 ## Architecture
 
-```
+```text
 src/
 ├── Runtime.php            composition root: boot, run, metrics
 ├── Configuration/         Environment (strict env parsing)
@@ -282,7 +392,7 @@ src/
 
 ## Ecosystem
 
-```
+```text
 application (PSR-15 handler)
         │
 kariricode/runtime ── PSR-7 / PSR-15 boundary (kariricode/http), PSR-3 logging, PSR-11 factory
@@ -327,7 +437,9 @@ Every exception implements `KaririCode\Runtime\Exception\RuntimeException`, carr
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
+
+The records of earlier versions stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
@@ -345,12 +457,11 @@ The 33 public types tagged `@api` are covered: within 6.x, a release does not re
 
 ## Development
 
-The gates run through [admitted KaririCode DevKit 1.14.0](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.14.0)
-with the configs committed here ([ADR-007](docs/adr/ADR-007-toolchain-through-kcode.md)).
-Verify the signed tag, release provenance, SHA-256 and attestation before
-installation. It embeds Specification 4.10.1 and the first-party E-099
-cognitive rule at the same limit; the historic component declaration remains
-unchanged pending independent admission:
+The tools come from [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit)
+(`kcode`), with the configs committed here
+([ADR-007](docs/adr/ADR-007-toolchain-through-kcode.md)). Install once the release
+that [ci.yml](.github/workflows/ci.yml) pins by version and SHA-256, then run the
+commands below.
 
 ```bash
 composer install && kcode init   # the runtime, then the toolchain pinned in devkit.php
@@ -362,7 +473,7 @@ composer sbom                    # CycloneDX 1.5
 composer perf-cachegrind         # the instruction lane of §13.4, under Valgrind (ADR-011)
 ```
 
-The measured results and open items are in [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md), and the judgment calls of 4.0 in [QD-V433-COMPLIANCE](docs/quality/QD-V433-COMPLIANCE.md); the threat model in [SECURITY.md](SECURITY.md); how to contribute in [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions: [ADR-001](docs/adr/ADR-001-driver-abstraction.md) to [ADR-011](docs/adr/ADR-011-the-request-lane.md). Full specification and errata: [SPEC-001](docs/spec/SPEC-001-runtime-v4.md). Changes: [CHANGELOG](CHANGELOG.md).
+The measured results are in [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the threat model in [SECURITY.md](SECURITY.md); how to contribute in [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions: [ADR-001](docs/adr/ADR-001-driver-abstraction.md) to [ADR-011](docs/adr/ADR-011-the-request-lane.md). Full specification and errata: [SPEC-001](docs/spec/SPEC-001-runtime-v4.md). Changes: [CHANGELOG](CHANGELOG.md).
 
 ## Documentation
 

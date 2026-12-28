@@ -12,6 +12,11 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 - Verify both CI installers against their pinned signed tag, source commit,
   PHAR digest and attestation; retain the pinned HTTP integration checks.
 
+### Documentation
+
+- The README opens with what the library is for, its use cases and its feature
+  families (Specification 4.11.0 §17.2, E-101).
+
 ## [6.2.0] — 2026-12-22
 
 ### Added
