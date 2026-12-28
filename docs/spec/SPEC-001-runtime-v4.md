@@ -5,7 +5,7 @@
 | Package | `kariricode/runtime` |
 | Version | 6.2.0 |
 | Architecture | ARFA 1.3 — **Level 1 (Structural)**: P1, P4, P5 |
-| Code quality | KaririCode Specification 4.8.1 ([QD-V480-COMPLIANCE](../quality/QD-V480-COMPLIANCE.md)) |
+| Code quality | KaririCode Specification 4.11.0 ([QD-V4110-COMPLIANCE](../quality/QD-V4110-COMPLIANCE.md)) |
 | Error codes | RT 9400–9499 (`RtCode`, kariricode/exception) |
 | PHP | ^8.4 |
 | Runtime dependencies | PSR (container, http-message, http-server-handler, log), kariricode/contract (DI ports, the error-handling port), kariricode/exception (family bases) |

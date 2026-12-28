@@ -4,6 +4,8 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 
 ## [Unreleased]
 
+## [6.3.0] — 2026-12-28
+
 ### Security
 
 - A `Sandboxable` registered during a request, such as a service the container
@@ -38,14 +40,18 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 
 ### Changed
 
-- Adopt KaririCode DevKit 1.14.0 and its first-party cognitive
-  complexity rule (Specification 4.10.1, E-099), preserving the method ceiling
-  of 15, the strict PHPStan/PHPUnit rules and all remaining locked tools.
-- Verify both CI installers against their pinned signed tag, source commit,
-  PHAR digest and attestation; retain the pinned HTTP integration checks.
-
-- The tests that check a refusal form the group `fail-closed`, which
-  `composer security` runs.
+- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.
+  Exception 3.0 changes no class, family, code or message of the exceptions of this package. Only code that
+  uses `InvalidCodeBlockException`, `InvalidErrorCodeTableException` or `InvalidFailureException` of
+  `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
+  built by a named constructor. See its
+  [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
+- For the development of this package only: the tests that check a refusal form the group `fail-closed`, which
+  `composer security` runs, and the cognitive complexity of a method is at most 15 by the rule of DevKit
+  (Specification 4.10.1, E-099).
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256.
 
 ### Documentation
 

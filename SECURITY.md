@@ -2,7 +2,7 @@
 
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
-Specification 4.8.1 §20–§24 and §32.
+Specification 4.11.0 §20–§24 and §32.
 
 ## Policy boundaries
 
@@ -22,6 +22,24 @@ applicable law. This policy is not permission to test any system.
 E-mail [security@kariricode.org](mailto:security@kariricode.org) with a description, the affected
 version and a minimal reproduction. Do not open a public issue for
 vulnerabilities.
+
+## Risk-based remediation targets
+
+For supported releases, a confirmed vulnerability in this package, in a runtime
+dependency or in the tools that build a release is corrected within these
+calendar days, counted from the day its severity is confirmed (ASVS 5.0 V15.1.1):
+
+| Priority | Remediation target |
+|---|---|
+| Critical or actively exploited | Immediate triage; within 7 days |
+| High | Within 30 days |
+| Medium | Within 90 days |
+| Low | Within 180 days |
+
+They are targets, not guarantees. Specification §24.6 applies as well: a report is
+acknowledged within 7 days and triaged within 14, in private, and disclosure is
+coordinated. A stricter deadline of another policy comes first. An exception
+records its reason, the mitigation, an owner and an expiry date.
 
 ## Supported Versions
 

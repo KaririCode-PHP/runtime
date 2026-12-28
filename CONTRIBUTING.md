@@ -1,7 +1,7 @@
 # Contributing to KaririCode Runtime
 
 Part of the KaririCode Framework. Contributions follow **ARFA 1.3 (Level 1)**
-and the **KaririCode Specification 4.8.1**. A pull request is mergeable only
+and the **KaririCode Specification 4.11.0**. A pull request is mergeable only
 when `composer check` passes.
 
 ## Requirements
@@ -39,7 +39,7 @@ composer security    # validate, audit of both locks, secret scan, fail-closed t
 | Instruction lane (§13.4) | `composer perf-cachegrind` | `runtime-request` within 1% of `tools/quality/devkit-instructions.json`, in the `opcache` and `jit` modes (ADR-011) |
 
 A surviving mutant is either killed with a test or documented as equivalent
-in the QD-V480 record.
+in the quality record of the version ([docs/quality](docs/quality)).
 
 ## Code Standards
 
@@ -59,7 +59,7 @@ in the QD-V480 record.
 7. Each code of `RtCode` has its own final class, with a private constructor
    and one named constructor per rule, which takes no text from its caller;
    a rejected value stays out of the message, in a typed property
-   (Specification 4.8.1 §8.4, E-047; ADR-010). `ExceptionShapeTest` checks
+   (Specification 4.11.0 §8.4, E-047; ADR-010). `ExceptionShapeTest` checks
    the shape.
 
 ### Documentation

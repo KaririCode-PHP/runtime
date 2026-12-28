@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
+[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
 
 Keeps a PSR-15 application booted between requests on FrankenPHP, RoadRunner or Swoole, or runs it on PHP-FPM.
 
@@ -123,7 +123,7 @@ and routing and middleware to the handler, for example with
 
 - PHP ^8.4
 - [kariricode/contract](https://github.com/KaririCode-PHP/contract) ^2.15
-- [kariricode/exception](https://github.com/KaririCode-PHP/exception) ^2.0.3
+- [kariricode/exception](https://github.com/KaririCode-PHP/exception) ^3.0
 - [psr/container](https://packagist.org/packages/psr/container) ^2.0
 - [psr/http-message](https://packagist.org/packages/psr/http-message) ^2.0
 - [psr/http-server-handler](https://packagist.org/packages/psr/http-server-handler)
@@ -441,13 +441,13 @@ Every exception implements `KaririCode\Runtime\Exception\RuntimeException`, carr
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md).
+This revision declares KaririCode Specification 4.11.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md).
 
 The records of earlier versions stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.8.1 |
+| KaririCode Specification | 4.11.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | RT 9400–9499 |
@@ -457,7 +457,7 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 33 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 33 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
@@ -477,12 +477,13 @@ composer sbom                    # CycloneDX 1.5
 composer perf-cachegrind         # the instruction lane of §13.4, under Valgrind (ADR-011)
 ```
 
-The measured results are in [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the threat model in [SECURITY.md](SECURITY.md); how to contribute in [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions: [ADR-001](docs/adr/ADR-001-driver-abstraction.md) to [ADR-012](docs/adr/ADR-012-services-registered-during-a-request.md). Full specification and errata: [SPEC-001](docs/spec/SPEC-001-runtime-v4.md). Changes: [CHANGELOG](CHANGELOG.md).
+The measured results are in [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md); the threat model in [SECURITY.md](SECURITY.md); how to contribute in [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions: [ADR-001](docs/adr/ADR-001-driver-abstraction.md) to [ADR-012](docs/adr/ADR-012-services-registered-during-a-request.md). Full specification and errata: [SPEC-001](docs/spec/SPEC-001-runtime-v4.md). Changes: [CHANGELOG](CHANGELOG.md).
 
 ## Documentation
 
 - [SPEC-001 — KaririCode\Runtime](docs/spec/SPEC-001-runtime-v4.md)
 - [Architecture decision records](docs/adr) (12)
+- [QD-V4110-COMPLIANCE: kariricode/runtime 6.3.0](docs/quality/QD-V4110-COMPLIANCE.md)
 - [QD-V480-COMPLIANCE: kariricode/runtime](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/runtime](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/runtime 4.0.5](docs/quality/QD-V433-COMPLIANCE.md)

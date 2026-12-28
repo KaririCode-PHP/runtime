@@ -406,12 +406,12 @@ final class ArfaConformanceTest extends TestCase
         $composer = self::composer();
 
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.8.1', 'error-code-range' => 'RT 9400–9499', 'providers' => [\KaririCode\Runtime\Provider\RuntimeServiceProvider::class]],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.11.0', 'error-code-range' => 'RT 9400–9499', 'providers' => [\KaririCode\Runtime\Provider\RuntimeServiceProvider::class]],
             self::at($composer, 'extra', 'kariricode'),
             'Spec V4.3.3 E-044 and gate G4',
         );
         self::assertSame('^2.15', self::at($composer, 'require', 'kariricode/contract'));
-        self::assertSame('^2.0.3', self::at($composer, 'require', 'kariricode/exception'));
+        self::assertSame('^3.0', self::at($composer, 'require', 'kariricode/exception'));
         self::assertSame('^2.0', self::at($composer, 'require', 'psr/container'));
         self::assertSame('^2.0', self::at($composer, 'require', 'psr/http-message'));
         self::assertSame('^1.0', self::at($composer, 'require', 'psr/http-server-handler'));

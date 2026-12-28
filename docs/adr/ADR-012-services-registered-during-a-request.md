@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — 6.2.1
+Accepted — 6.3.0
 
 ## Date
 
