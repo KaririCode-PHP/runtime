@@ -26,6 +26,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
+use stdClass;
 
 /**
  * Runs the driver against the stand-ins for Swoole's classes
@@ -94,6 +95,22 @@ final class SwooleDriverTest extends TestCase
     }
 
     #[Test]
+    public function theQueryTheFormAndTheCookiesReachTheHandler(): void
+    {
+        $request = new SwooleRequest('POST', '/orders');
+        $request->get = ['page' => '2'];
+        $request->post = ['quantity' => '3'];
+        $request->cookie = ['sid' => 'abc'];
+        $handler = new CallbackHandler(static fn(): Response => new Response(204));
+
+        $this->serve($handler, $request);
+
+        self::assertSame(['page' => '2'], $handler->received[0]->getQueryParams());
+        self::assertSame(['quantity' => '3'], $handler->received[0]->getParsedBody());
+        self::assertSame(['sid' => 'abc'], $handler->received[0]->getCookieParams());
+    }
+
+    #[Test]
     public function aRequestWhoseBodyCannotBeReadHasAnEmptyBody(): void
     {
         $handler = new CallbackHandler(static fn(): Response => new Response(204));
@@ -159,6 +176,22 @@ final class SwooleDriverTest extends TestCase
 
         $this->serve($handler, new SwooleRequest('GET', '/'));
         self::assertSame(1, $this->driver->metrics()->requestsHandled, 'each worker process counts from its own start');
+    }
+
+    #[Test]
+    public function collectsGarbageAfterEveryResponse(): void
+    {
+        $runs = gc_status()['runs'];
+        $handler = new CallbackHandler(static function (): Response {
+            $cycle = new stdClass();
+            $cycle->self = $cycle; // garbage only the cycle collector frees
+
+            return new Response(204);
+        });
+
+        $this->serve($handler, new SwooleRequest('GET', '/'), new SwooleRequest('GET', '/'));
+
+        self::assertGreaterThanOrEqual(2, gc_status()['runs'] - $runs);
     }
 
     #[Group('fail-closed')]

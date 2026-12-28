@@ -138,18 +138,36 @@ final class WorkerLifecycleTest extends TestCase
         });
         $lifecycle->addHook($hook);
 
-        $lines = $this->errorLogOf(static function () use ($lifecycle): void {
-            $lifecycle->emit(WorkerEvent::Started);
-            $lifecycle->requestFailed(new LogicException('boom'));
+        $first = $this->errorLogOf(static function () use ($lifecycle): void {
             $lifecycle->requestRejected(new LogicException('bad frame'));
+        });
+        $later = $this->errorLogOf(static function () use ($lifecycle): void {
+            $lifecycle->requestFailed(new LogicException('boom'));
             $lifecycle->recycling(RecycleReason::MemoryLimit);
         });
 
-        self::assertSame([WorkerEvent::Started, WorkerEvent::RequestFailed, WorkerEvent::MemoryLimitExceeded], $hook->events);
-        self::assertSame(9, $logger->attempts, 'a record that fails does not stop the next one');
-        self::assertCount(1, $lines, 'PHP\'s error log says it once, not for every record');
-        self::assertStringContainsString('RuntimeException at ' . dirname(__DIR__, 3) . '/Fixture/ThrowingLogger.php:23', $lines[0]);
-        self::assertStringNotContainsString('acme', $lines[0], 'the message can hold application data');
+        self::assertSame([WorkerEvent::RequestFailed, WorkerEvent::MemoryLimitExceeded], $hook->events);
+        self::assertSame(7, $logger->attempts, 'a record that fails does not stop the next one');
+        self::assertCount(1, $first);
+        self::assertStringContainsString('RuntimeException at ' . dirname(__DIR__, 3) . '/Fixture/ThrowingLogger.php:23', $first[0]);
+        self::assertStringNotContainsString('acme', $first[0], 'the message can hold application data');
+        self::assertSame([], $later, 'PHP\'s error log says it once, not for every record');
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function anEventThatCannotBeLoggedStillReachesTheHooksAndIsNamed(): void
+    {
+        $hook = new RecordingHook();
+        $lifecycle = new WorkerLifecycle(new ThrowingLogger());
+        $lifecycle->addHook($hook);
+
+        $lines = $this->errorLogOf(static function () use ($lifecycle): void {
+            $lifecycle->emit(WorkerEvent::Started);
+        });
+
+        self::assertSame([WorkerEvent::Started], $hook->events);
+        self::assertCount(1, $lines);
     }
 
     #[Group('fail-closed')]
