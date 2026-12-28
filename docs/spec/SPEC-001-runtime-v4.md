@@ -63,7 +63,7 @@ Runtime::run(handler): never
 1. `RequestBegin` and `RequestEnd` are emitted once per request, `RequestEnd` even when restoration fails.
 2. Every served request counts toward `requestsServed`, `maxRequests` and `avgRequestMs` (mean over handled + failed).
 3. A handler exception is logged at `error` with the Throwable under the PSR-3 `exception` key, emits `RequestFailed`, and is answered with `{"error":"Internal Server Error"}`. Details never reach the client (CWE-209, OWASP A05:2021).
-4. `RequestSandbox::after()` restores every service, then raises RT_9430 if any failed; the exception ends the worker.
+4. `RequestSandbox::after()` restores every service, then raises RT_9430 if any failed; the exception ends the worker. A service registered between `before()` and `after()` is captured by `register()` and restored with the others; an identifier that `before()` captured keeps that snapshot when its service is replaced; no snapshot outlives `after()` (ADR-012). What a service held before it was registered is taken as clean.
 5. Requests in one process are strictly sequential (precondition of the sandbox; Swoole enforces it with `enable_coroutine => false`).
 
 ## 6. Environment Variables

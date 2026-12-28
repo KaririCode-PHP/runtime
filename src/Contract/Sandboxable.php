@@ -16,15 +16,15 @@ use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
 
 /**
  * The port of a service whose request-scoped state the RequestSandbox
- * captures before each request and puts back after it, in a worker that
- * serves many requests.
+ * captures before each request, or when the service is registered during
+ * one, and puts back after it, in a worker that serves many requests.
  *
  * Preconditions: snapshot() captures only what a request may change
  * (tenant, identity, locale), never caches or pools meant to persist;
- * restore() accepts the snapshot the same service produced.
+ * restore() accepts the snapshot the same service produced, or the one of
+ * the service it replaced under its identifier.
  *
- * Thread-safety: called by the worker between requests, one request at a
- * time (ADR-006).
+ * Thread-safety: called by the worker, one request at a time (ADR-006).
  *
  * Side effects: restore() overwrites the service's request state.
  *
@@ -58,20 +58,21 @@ use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
  * assert($tenant->current === 'acme');
  * ```
  *
- * References: ADR-002; SPEC-001 §5; Spec V4.3.3 §5. ARFA 1.3 P1: request
- * state as an explicit value.
+ * References: ADR-002, ADR-012; SPEC-001 §5; Spec V4.3.3 §5. ARFA 1.3 P1:
+ * request state as an explicit value.
  *
  * @api
  */
 interface Sandboxable
 {
     /**
-     * Captures the service's current state before a request begins.
+     * Captures the service's current state, before a request begins or
+     * when the service is registered during one.
      */
     public function snapshot(): SandboxSnapshot;
 
     /**
-     * Restores service state from a snapshot captured before the request.
+     * Restores service state from the snapshot of the request that ends.
      * Must be idempotent — safe to call multiple times.
      */
     public function restore(SandboxSnapshot $snapshot): void;

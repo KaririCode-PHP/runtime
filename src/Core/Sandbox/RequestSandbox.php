@@ -13,6 +13,11 @@ use Throwable;
 // worker: before() captures every registered service, after() restores
 // them, so state mutated by one request never reaches the next.
 //
+// A container may build and register a service during a request. While
+// the request is open, register() captures the service at once and
+// after() restores it with the others; otherwise the next before()
+// would take what this request left as the clean state (ADR-012).
+//
 // Concurrency precondition: requests in one process must run strictly
 // one after another. Snapshots are process-global, so interleaved
 // requests (e.g. Swoole coroutines) would restore each other's state —
@@ -25,18 +30,22 @@ use Throwable;
 
 /**
  * Isolates request state in a persistent worker: before() snapshots every
- * registered Sandboxable service and after() restores them all, so state
- * one request changes never reaches the next.
+ * registered Sandboxable service and after() restores them all, those
+ * registered during the request included, so state one request changes
+ * never reaches the next.
  *
  * Preconditions: requests run strictly one after another in the process
- * (ADR-006); an identifier names one service, and registering it again
- * replaces that service. Register services before the worker serves: one
- * registered during a request is not restored after it.
+ * (ADR-006), each between one before() and one after(); an identifier names
+ * one service, and registering it again replaces that service. Register a
+ * service once it is built and before it holds request state: what it held
+ * before it was registered is taken as clean and restored after every
+ * request.
  *
  * Thread-safety: process-wide; not for interleaved requests such as
  * Swoole coroutines.
  *
- * Side effects: after() calls restore() on every service, then raises
+ * Side effects: register() calls the service's snapshot() while a request
+ * is open; after() calls restore() on every service, then raises
  * SandboxException (RT_9430) naming each failure.
  *
  * Example:
@@ -67,9 +76,18 @@ use Throwable;
  *
  * assert($tenant->current === 'acme' && $sandbox->cyclesCompleted === 1);
  * assert($sandbox->serviceIds === ['tenant']);
+ *
+ * // A service the container builds during a request is isolated too.
+ * $locale = clone $tenant;
+ * $snapshots = $sandbox->before();
+ * $sandbox->register('locale', $locale);
+ * $locale->current = 'globex';
+ * $sandbox->after($snapshots);
+ *
+ * assert($locale->current === 'acme');
  * ```
  *
- * References: ADR-002, ADR-006; SPEC-001 §5. ARFA 1.3 P1: request state
+ * References: ADR-002, ADR-006, ADR-012; SPEC-001 §5. ARFA 1.3 P1: request state
  * as explicit values.
  *
  * @api
@@ -79,6 +97,12 @@ final class RequestSandbox
     /** @var array<string, Sandboxable> */
     private array $services = [];
 
+    /** True between before() and after(). */
+    private bool $requestOpen = false;
+
+    /** @var array<string, SandboxSnapshot> of the services registered during the open request */
+    private array $lateSnapshots = [];
+
     /** Completed before()/after() cycles — a cheap liveness counter. */
     public private(set) int $cyclesCompleted = 0;
 
@@ -87,8 +111,20 @@ final class RequestSandbox
         get => array_keys($this->services);
     }
 
+    /**
+     * Adds a service, or replaces the one under the same identifier. While
+     * a request is open its state is captured at once, for after() to
+     * restore; the first snapshot of an identifier in a request stays, so
+     * registering a service again cannot make this request's state the
+     * clean one. A failure of snapshot() propagates and the service is not
+     * registered.
+     */
     public function register(string $id, Sandboxable $service): void
     {
+        if ($this->requestOpen) {
+            $this->lateSnapshots[$id] ??= $service->snapshot();
+        }
+
         $this->services[$id] = $service;
     }
 
@@ -98,12 +134,14 @@ final class RequestSandbox
     }
 
     /**
-     * Captures the state of every registered service.
+     * Opens a request and captures the state of every registered service.
      *
      * @return array<string, SandboxSnapshot>
      */
     public function before(): array
     {
+        $this->requestOpen = true;
+        $this->lateSnapshots = [];
         $snapshots = [];
 
         foreach ($this->services as $id => $service) {
@@ -114,9 +152,10 @@ final class RequestSandbox
     }
 
     /**
-     * Restores every service captured by before(). Services unregistered
-     * during the request are skipped; services registered during the
-     * request have no snapshot and are left untouched.
+     * Closes the request and restores every service captured by before()
+     * or registered since. An identifier captured by before() gets that
+     * snapshot, also when its service was replaced during the request.
+     * Services unregistered during the request are skipped.
      *
      * @param array<string, SandboxSnapshot> $snapshots
      *
@@ -124,6 +163,9 @@ final class RequestSandbox
      */
     public function after(array $snapshots): void
     {
+        $snapshots += $this->lateSnapshots;
+        $this->lateSnapshots = [];
+        $this->requestOpen = false;
         $failedIds = [];
         $firstFailure = null;
 

@@ -4,9 +4,16 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 
 ## [Unreleased]
 
+### Security
+
+- A `Sandboxable` registered during a request, such as a service the container
+  builds on first use, is now restored after it. Before, it kept what that
+  request left (its tenant, for example) for every later request of the worker
+  (ADR-012).
+
 ### Changed
 
-- Adopt admitted KaririCode DevKit 1.14.0 and its first-party cognitive
+- Adopt KaririCode DevKit 1.14.0 and its first-party cognitive
   complexity rule (Specification 4.10.1, E-099), preserving the method ceiling
   of 15, the strict PHPStan/PHPUnit rules and all remaining locked tools.
 - Verify both CI installers against their pinned signed tag, source commit,

@@ -168,4 +168,29 @@ final class RequestCycleTest extends TestCase
         self::assertSame(1, $this->cycle->requestsFailed);
         self::assertSame(1, $this->hook->count(WorkerEvent::RequestEnd));
     }
+
+    #[Test]
+    public function aServiceBuiltDuringAFailedRequestIsIsolatedFromTheNextOne(): void
+    {
+        $service = new StatefulService(['tenant' => null]);
+        $seen = 'not read';
+
+        $this->cycle->run(
+            function () use ($service): void {
+                $this->sandbox->register('tenant', $service);
+                $service->state = ['tenant' => 'acme'];
+
+                throw new LogicException('handler exploded');
+            },
+            static function (): void {},
+        );
+        $this->cycle->run(
+            static function () use ($service, &$seen): void {
+                $seen = $service->state['tenant'];
+            },
+            static function (): void {},
+        );
+
+        self::assertNull($seen);
+    }
 }

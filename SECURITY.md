@@ -48,7 +48,7 @@ environment (KARIRICODE_*) ──► Environment ──► WorkerConfig ──�
 
 | Threat | Control in this package | Residual risk | ASVS 5.0 |
 |---|---|---|---|
-| Request state reaching the next request (tenant, identity, locale) | `RequestSandbox` snapshots every registered `Sandboxable` before a request and restores all of them after it; a failed restore ends the worker (RT_9430); Swoole runs without coroutines, so requests in one process never interleave (ADR-002, ADR-006) | A service that is not registered, and static or global state in application code, keep what the last request left | V14 Data Protection, V15 Secure Coding and Architecture |
+| Request state reaching the next request (tenant, identity, locale) | `RequestSandbox` snapshots every registered `Sandboxable` before a request, or when it is registered during one, and restores all of them after it; a failed restore ends the worker (RT_9430); Swoole runs without coroutines, so requests in one process never interleave (ADR-002, ADR-006, ADR-012) | A service that is not registered, and static or global state in application code, keep what the last request left; what a service held before it was registered is taken as clean | V14 Data Protection, V15 Secure Coding and Architecture |
 | Error details reaching clients | A handler failure is answered with a fixed JSON 500 and logged under PSR-3's `exception` key or, with an error handler, reported through it once under a correlation ID (ADR-009); a malformed RoadRunner payload gets a 400 | The logger's sink, or the error handler's reporter, receives the details and must protect them; output the application already flushed cannot be recalled, so `emitServerError()` then sends nothing more | V16.5 Error Handling |
 | Warnings and fatal errors in a request | With an error handler, `run()` installs it before the driver serves: a warning becomes an `ErrorException` the request bracket answers with the generic 500, and a fatal error is the handler's to report and answer (ADR-009) | Without one, PHP's own handlers stay: a warning does not fail the request, and what a fatal error shows depends on `display_errors`, which must be off in production | V16.5 Error Handling |
 | Corrupted responses from stray output | `fromGlobals()` opens a buffer that `emit()` discards; the status travels with every `header()` call, so a `Location` header cannot turn a 202 into a 302 (E33) | Output the application flushes itself (`ob_flush()`, `flush()`) before `emit()` reaches the client | V15 Secure Coding and Architecture |
@@ -67,7 +67,7 @@ application; the threat model above gives the reasoning. Requirement texts:
 
 | Requirement | Level | What the package does | Left to the application | Evidence |
 |---|---|---|---|---|
-| V14.2.2 sensitive data in server components | 2 | `RequestSandbox` snapshots every registered `Sandboxable` before a request and restores all of them after it, failures included, so request state (identity, tenant, locale) does not reach the next request; Swoole runs without coroutines | register every service that holds request state; keep it out of statics and globals | `RequestSandboxTest::testRestoresEveryServiceBeforeReportingFailures`, `testRestoresStateMutatedDuringTheRequest`, `RequestCycleTest::testAFailingErrorResponseStillRestoresAndEndsTheRequest` |
+| V14.2.2 sensitive data in server components | 2 | `RequestSandbox` snapshots every registered `Sandboxable` before a request, or when it is registered during one, and restores all of them after it, failures included, so request state (identity, tenant, locale) does not reach the next request; Swoole runs without coroutines | register every service that holds request state before it receives any; keep it out of statics and globals | `RequestSandboxTest::testRestoresEveryServiceBeforeReportingFailures`, `testRestoresStateMutatedDuringTheRequest`, `RequestCycleTest::testAFailingErrorResponseStillRestoresAndEndsTheRequest` |
 | V15.1.2 SBOM | 2 | `composer.lock` committed; `composer sbom` writes CycloneDX 1.5; `composer security` audits both locks (see Supply Chain) | keep the application's own inventory | CI, `composer sbom` |
 | V15.2.2 resource-demanding functionality | 2 | workers recycle by request count and by memory, by default at 80 % of `memory_limit`, with garbage collection after each response | set request timeouts and process limits in the server | `WorkerConfigTest::testDefaultMemoryThresholdStaysBelowPhpMemoryLimit`, `FrankenPhpDriverTest::testMemoryThresholdRecyclesAndEmitsTheEvent` |
 | V15.3.4 client address | 2 | `REMOTE_ADDR` comes from the server (the SAPI or Swoole's `remote_addr`); `X-Forwarded-For` stays an ordinary header | behind a proxy, resolve the client address with a trusted-proxy middleware | `HttpMessageFactory` (server parameters) |
@@ -104,7 +104,8 @@ self-test run in CI.
 
 ## Hardening checklist for applications
 
-- Register every service that holds request state in `$runtime->sandbox`.
+- Register every service that holds request state in `$runtime->sandbox`, when
+  it is built and before it receives any.
 - Keep request state out of static properties and globals.
 - Point the PSR-3 logger, and the error handler's reporter, at a sink that
   untrusted parties cannot read.
