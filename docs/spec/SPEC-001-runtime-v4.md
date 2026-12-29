@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Package | `kariricode/runtime` |
-| Version | 6.2.0 |
+| Version | 6.3.0 |
 | Architecture | ARFA 1.3 — **Level 1 (Structural)**: P1, P4, P5 |
 | Code quality | KaririCode Specification 4.11.0 ([QD-V4110-COMPLIANCE](../quality/QD-V4110-COMPLIANCE.md)) |
 | Error codes | RT 9400–9499 (`RtCode`, kariricode/exception) |
@@ -120,7 +120,7 @@ PSR-3 records: `error` (handler failure without an error handler, hook failure, 
 1. `fromGlobals()` records the output-buffer level and opens a request buffer; stray output is discarded before emission (with `output_buffering=0`, the default without php.ini, one stray byte would otherwise send the headers). A buffer that PHP does not let go (`ob_gzhandler` after its first flush, or one opened without `PHP_OUTPUT_HANDLER_REMOVABLE`) stays open, and what it holds is the beginning of the body.
 2. Headers are sent with the status as `header()`'s third argument; the first value replaces, except `Set-Cookie`, which always appends. `http_response_code()` is set last: PHP turns a `Location` response into 302 unless the status is already 201/3xx.
 3. The body streams in 8 KiB chunks after `rewind()`; nothing is sent twice once headers are out.
-4. When the body fails while it is sent and no output has left PHP, `emit()` removes the headers it had set, by name, and `emitServerError()` empties the output buffer, where PHP lets it be cleaned, before it writes the generic 500. Headers of other names, set with `header()` by the front controller or the application, stay. Once output has left PHP (with `output_buffering=0` from the first chunk on, else when that buffer is full), the response is cut and nothing more is sent.
+4. When the body fails while it is sent and no output has left PHP, `emit()` removes the headers it had set, by name, and `emitServerError()` empties the output buffer, where PHP lets it be cleaned, before it writes the generic 500. With `zlib.output_compression` on, PHP does not let go of what it has compressed (from 16 KiB on, or from the size the setting names), and the generic 500 stands after it. Headers of other names, set with `header()` by the front controller or the application, stay. Once output has left PHP (with `output_buffering=0` from the first chunk on, else when that buffer is full), the response is cut and nothing more is sent.
 
 **Swoole emission.** The driver reads the whole body, then sets the status and the headers, each with the list of its values, and `end()` sends all of it: a body that fails leaves nothing in the generic 500.
 
@@ -182,7 +182,7 @@ http:
 | E-007 | Hooks: computed values only | ✅ `RequestSandbox::$serviceIds`, `RequestCycle::$requestsServed`; time-dependent values stay methods |
 | E-008 | Type taxonomy | ✅ value objects: `WorkerConfig`, `ListenAddress`, `RuntimeResult`, `SandboxSnapshot`, `Environment`; entities with asymmetric visibility: `RequestSandbox`, `RequestCycle` |
 | E-009 | Declared conformance level | ✅ `extra.kariricode.arfa.level = 1` (4.0.4 declared a non-existent level 3) |
-| E-010 | Canonical version | ✅ ARFA 1.3 / KaririCode Specification V4.3.3 |
+| E-010 | Canonical version | ✅ ARFA 1.3 / KaririCode Specification 4.11.0 |
 | E-011 | PayloadState history | N/A |
 | E-012 | AdaptiveContext budget | N/A |
 
@@ -233,9 +233,9 @@ The last column is the QD-V433 record; CI confirms it on PHP 8.4 and, with the l
 | `src/Core/Sandbox` | 2 | RequestSandbox, SandboxSnapshot |
 | `src/ValueObject` | 3 | ListenAddress, RuntimeResult, WorkerConfig |
 | `src` | 1 | Runtime |
-| **src total** | **33** | 2,741 lines |
-| `tests` | 33 | Unit (18), Integration (1 + front controller), Conformance (2), fixtures, SAPI seams, bootstrap |
-| `docs` | 10 | ADR-001–008, SPEC-001, QD-V433-COMPLIANCE |
+| **src total** | **33** | |
+| `tests` | 50 | Unit (19), Integration (2 + 2 front controllers), Conformance (6), fixtures and stand-ins for the servers (20), bootstrap |
+| `docs` | 17 | ADR-001–012, SPEC-001, four quality records |
 | root | 17 | README, CHANGELOG, CONTRIBUTING, SECURITY, LICENSE, composer.json, composer.lock, devkit.php, phpunit.xml.dist, phpstan.neon, psalm.xml, infection.json5, .php-cs-fixer.dist.php, .gitignore, .gitattributes, `.github/workflows/ci.yml`, `tools/` (complexity, SBOM, secret scan) |
 | `stubs` | 1 | FrankenPHP function signature for static analysis |
 
@@ -343,5 +343,5 @@ Refuted during review: OpenSwoole incompatibility — v22 keeps the `\Swoole` na
 
 ---
 
-*KaririCode\Runtime 4.0.5 — ARFA 1.3 Level 1 · KaririCode Specification V4.3.3*
+*KaririCode\Runtime 6.3.0 — ARFA 1.3 Level 1 · KaririCode Specification 4.11.0*
 *© 2025-2026 Walmir Silva. MIT License. Patent Pending.*

@@ -14,7 +14,8 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
   (ADR-012). To do so, `register()` calls the service's `snapshot()` while a
   request is open, and a failure of `snapshot()` reaches the caller of
   `register()`: a service that registers itself in its constructor must do it
-  after its properties are set.
+  after its properties are set. This new failure is an exception to the
+  compatibility promise of the README, made for security.
 
 ### Fixed
 
@@ -24,7 +25,8 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
   of its body that PHP still held. Headers of other names, which your front
   controller sets itself with `header()`, stay on the 500. Once output has left
   PHP, the response is cut, as before: read what can fail before you return the
-  response.
+  response. With `zlib.output_compression` on, PHP keeps what it has compressed:
+  the 500 of a body that fails after 16 KiB still stands after that part.
 - Under Swoole, the JSON 500 for a response whose body stream fails no longer
   carries the headers of that response: the driver reads the body before it sets
   the status and the headers.
@@ -46,6 +48,9 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
   `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
   built by a named constructor. See its
   [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
+  The other KaririCode packages of the application have to accept 3.0 too, as `kariricode/http` does from
+  6.3.0 on and `kariricode/error-handling` from 2.3.0 on. This package does not require them, so name them
+  in the update: `composer update "kariricode/*"`.
 - For the development of this package only: the tests that check a refusal form the group `fail-closed`, which
   `composer security` runs, and the cognitive complexity of a method is at most 15 by the rule of DevKit
   (Specification 4.10.1, E-099).

@@ -134,7 +134,7 @@ final class WorkerLifecycle
         $this->errorHandler = $errorHandler;
     }
 
-    /** The request handler threw; the client received a generic 500. */
+    /** A request failed; the driver sends the generic 500 after this call. */
     public function requestFailed(Throwable $exception): void
     {
         $this->record(function () use ($exception): void {

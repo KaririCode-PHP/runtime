@@ -260,10 +260,10 @@ A handler exception is logged at `error` with the Throwable under the PSR-3 `exc
 
 ## Error handler
 
-Without an error handler, a failed request is logged through PSR-3 and answered with the generic 500, and PHP's own handlers stay in place. Give the worker the process-level net of [KaririCode Specification ADR-001](https://github.com/KaririCode-PHP/specification/blob/main/adr/ADR-001-protocol-agnostic-error-model.md) (decision 6), any implementation of kariricode/contract's `ErrorHandling\ErrorHandler` such as [kariricode/error-handling](https://github.com/KaririCode-PHP/error-handling) 1.1 or later, and `run()` installs it before serving: a PHP warning becomes an `ErrorException` the request bracket answers, a fatal error is the net's to report and answer, and each failed request is reported once, through the net, under its correlation ID ([ADR-009](docs/adr/ADR-009-the-error-handler.md)).
+Without an error handler, a failed request is logged through PSR-3 and answered with the generic 500, and PHP's own handlers stay in place. Give the worker the process-level net of [KaririCode Specification ADR-001](https://github.com/KaririCode-PHP/specification/blob/main/adr/ADR-001-protocol-agnostic-error-model.md) (decision 6), any implementation of kariricode/contract's `ErrorHandling\ErrorHandler` such as [kariricode/error-handling](https://github.com/KaririCode-PHP/error-handling) 2.3 or later, and `run()` installs it before serving: a PHP warning becomes an `ErrorException` the request bracket answers, a fatal error is the net's to report and answer, and each failed request is reported once, through the net, under its correlation ID ([ADR-009](docs/adr/ADR-009-the-error-handler.md)).
 
 ```php
-// illustrative — needs kariricode/error-handling ^2.0, a PSR-3 logger and your kernel
+// illustrative — needs kariricode/error-handling ^2.3, a PSR-3 logger and your kernel
 use KaririCode\ErrorHandling\Core\Reporter\LoggerReporter;
 use KaririCode\ErrorHandling\ErrorHandler;
 use KaririCode\ErrorHandling\Incident;
@@ -296,7 +296,7 @@ $container->bind(ErrorHandlerContract::class, static fn(): ErrorHandlerContract 
 $container->get(Runtime::class)->run($kernel);
 ```
 
-kariricode/error-handling 1.2's `ErrorHandlingServiceProvider` makes that binding itself, reporting to the container's PSR-3 logger when one is bound; list it next to `RuntimeServiceProvider`.
+The `ErrorHandlingServiceProvider` of kariricode/error-handling makes that binding itself, reporting to the container's PSR-3 logger when one is bound; list it next to `RuntimeServiceProvider`.
 
 - The respond closure answers what the net takes itself, an uncaught Throwable or a fatal error at shutdown; a failed request is answered by the request bracket, with the generic 500.
 - The generic 500 does not carry the correlation ID; the report does.
@@ -365,14 +365,14 @@ Malformed values fail at boot (RT_9402) instead of silently becoming defaults. W
 
 - Failures are recorded only when you pass a PSR-3 logger or an error handler: without either, a failed request answers 500 and leaves no trace ([Lifecycle hooks and observability](#lifecycle-hooks-and-observability)).
 - The unit tests simulate FrankenPHP, RoadRunner and Swoole, and the integration tests drive PHP's built-in server: try your own server configuration before production ([CONTRIBUTING.md](CONTRIBUTING.md)).
-- Under PHP-FPM and FrankenPHP a response body is sent in chunks. When its stream fails after output has left PHP (with `output_buffering` off, after the first chunk), the response is cut and the client does not get the JSON 500: read what can fail in the handler, before you return the response ([SPEC-001 §9](docs/spec/SPEC-001-runtime-v4.md)).
+- Under PHP-FPM and FrankenPHP a response body is sent in chunks. When its stream fails after output has left PHP (with `output_buffering` off, after the first chunk), the response is cut and the client does not get the JSON 500: read what can fail in the handler, before you return the response. With `zlib.output_compression` on, PHP keeps what it has compressed: when the stream fails after 16 KiB, the JSON 500 stands after that part of the body, so let the web server compress ([SPEC-001 §9](docs/spec/SPEC-001-runtime-v4.md)).
 - Swoole workers recycle by request count only; `KARIRICODE_MEMORY_LIMIT_MB` has no effect there. Each response body is read into memory before it is sent ([SPEC-001 §4](docs/spec/SPEC-001-runtime-v4.md)).
 - Swoole listens on `0.0.0.0:8000`, every network interface, unless `KARIRICODE_LISTEN` says otherwise ([SECURITY.md](SECURITY.md)).
-- Under PHP-FPM and Swoole, header names that differ only in `-` and `_` become one header: have the proxy in front drop names with an underscore, as nginx does by default ([SECURITY.md](SECURITY.md)).
+- Under PHP-FPM and Swoole, header names that differ only in `-` and `_` become one header: have the proxy in front, also one in front of FrankenPHP, drop names with an underscore, as nginx does by default ([SECURITY.md](SECURITY.md)).
 - Memory is checked after a response, so one request can still reach PHP's `memory_limit`. Request timeouts belong to the server ([ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).
 - One request at a time per worker process: coroutine concurrency inside a process is not supported, and Swoole runs with coroutines off; concurrency comes from worker processes ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-006](docs/adr/ADR-006-swoole-sequential-mode.md)).
 - Swoole is never detected: it runs only with `KARIRICODE_RUNTIME_DRIVER=swoole` ([ADR-001](docs/adr/ADR-001-driver-abstraction.md)).
-- State kept outside the request sandbox (a service that is not registered, a static property, a global) survives between requests until the worker recycles ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).
+- State kept outside the request sandbox (a service that is not registered, a static property, a global, and under RoadRunner and Swoole an output buffer that a handler leaves open) survives between requests until the worker recycles ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).
 - What a service held before it was registered is taken as clean: a service registered after it received the tenant of a request starts every later request with that tenant ([ADR-012](docs/adr/ADR-012-services-registered-during-a-request.md)).
 - The process-level net is opt-in: without an error handler, a PHP warning in a request stays a warning and a fatal error is left to PHP. With one, the generic 500 still carries no correlation ID; the report does ([ADR-009](docs/adr/ADR-009-the-error-handler.md)).
 
@@ -404,7 +404,7 @@ kariricode/runtime ── PSR-7 / PSR-15 boundary (kariricode/http), PSR-3 loggi
 FrankenPHP · RoadRunner · Swoole · PHP-FPM
 ```
 
-Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)); kariricode/error-handling 1.1 or later, or any implementation of kariricode/contract's `ErrorHandling\ErrorHandler`, is the process-level net the runtime installs ([ADR-009](docs/adr/ADR-009-the-error-handler.md)). The runtime depends only on PSR packages, kariricode/contract and kariricode/exception.
+Other components integrate through contracts, not code dependencies: stateful registries (e.g. tenancy) implement `Sandboxable`; the framework registers the runtime through `RuntimeServiceProvider` ([ADR-004](docs/adr/ADR-004-framework-integration-boundary.md)); kariricode/error-handling, or any implementation of kariricode/contract's `ErrorHandling\ErrorHandler`, is the process-level net the runtime installs ([ADR-009](docs/adr/ADR-009-the-error-handler.md)). The runtime depends only on PSR packages, kariricode/contract and kariricode/exception.
 
 ## Errors
 
@@ -457,7 +457,7 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 33 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 33 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). 6.3.0 makes one exception, for security: while a request is open, `RequestSandbox::register()` calls the service's `snapshot()`, and what that throws reaches the caller ([ADR-012](docs/adr/ADR-012-services-registered-during-a-request.md)). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 

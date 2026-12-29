@@ -118,6 +118,8 @@ final class RequestSandbox
      * registering a service again cannot make this request's state the
      * clean one. A failure of snapshot() propagates and the service is not
      * registered.
+     *
+     * @throws Throwable what the service's snapshot() throws while a request is open
      */
     public function register(string $id, Sandboxable $service): void
     {

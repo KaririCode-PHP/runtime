@@ -48,7 +48,6 @@ use Throwable;
  * use KaririCode\Runtime\Core\Lifecycle\RequestCycle;
  * use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
  * use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
- * use KaririCode\Runtime\Exception\RuntimeException;
  *
  * $cycle = new RequestCycle(new RequestSandbox(), new WorkerLifecycle());
  * $status = 200;

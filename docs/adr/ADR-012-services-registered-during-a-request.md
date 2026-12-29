@@ -37,7 +37,10 @@ every service before `run()`, but nothing reported a late registration.
    then it may hold request state.
 3. When `snapshot()` fails in `register()`, the failure propagates and the
    service is not registered. A service that cannot be captured cannot be
-   restored.
+   restored. Until 6.2.0 `register()` threw nothing, so within 6.x this is an
+   exception to the compatibility promise (KaririCode Specification 4.11.0
+   §32.3). It is made on purpose, for security: otherwise the state of one
+   request would reach the next, and nothing would show it.
 4. `after()` closes the request and drops the snapshots, also when a restore
    fails. `before()` drops those of a request that never reached `after()`.
 5. The state at registration is taken as clean. The sandbox cannot know what a
@@ -63,7 +66,7 @@ every service before `run()`, but nothing reported a late registration.
 ## Alternatives Considered
 
 - **Refuse `register()` during a request.** Rejected: containers that build on
-  first use depend on it, and a new exception is not a patch change.
+  first use depend on it, so every one of them would fail within 6.x.
 - **Unregister late services after the request.** Rejected: the container keeps
   the instance and does not register it again, so its state would leak with
   nothing to show it.
@@ -73,3 +76,4 @@ every service before `run()`, but nothing reported a late registration.
 ## References
 
 - ADR-002; ADR-004; ADR-006; SPEC-001 §5.
+- KaririCode Specification 4.11.0 §32.3 (the compatibility promise).
