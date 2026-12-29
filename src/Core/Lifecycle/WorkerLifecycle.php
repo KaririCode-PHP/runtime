@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Core\Lifecycle;
 
+use Closure;
 use KaririCode\Contract\ErrorHandling\ErrorHandler;
 use KaririCode\Runtime\Contract\WorkerLifecycleHook;
 use KaririCode\Runtime\Enum\RecycleReason;
@@ -25,7 +26,10 @@ use Throwable;
 // the failures nothing caught.
 //
 // A failing hook is logged and skipped: an observability plugin must
-// never take request handling down with it.
+// never take request handling down with it. The same holds for the logger
+// and the error handler. What they throw is caught, and since records are
+// then lost, the first such failure of a worker is named in PHP's error
+// log by class and place, without its message (CWE-532).
 // ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -39,13 +43,32 @@ use Throwable;
  * Thread-safety: one instance per worker; addHook() mutates it.
  *
  * Side effects: calls the hooks and writes to the logger; a hook that
- * throws is logged and skipped. Nothing reaches the HTTP client.
+ * throws is logged and skipped. What the logger or the error handler
+ * throws is caught, and the first one is named in PHP's error log.
+ * Nothing reaches the HTTP client.
  *
  * Example:
  *
- *     $lifecycle = new WorkerLifecycle($logger);
- *     $lifecycle->addHook($metricsHook);
- *     $lifecycle->emit(WorkerEvent::Started);
+ * ```php
+ * use KaririCode\Runtime\Contract\WorkerLifecycleHook;
+ * use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+ * use KaririCode\Runtime\Enum\WorkerEvent;
+ *
+ * $metrics = new class implements WorkerLifecycleHook {
+ *     public int $requests = 0;
+ *
+ *     public function onWorkerEvent(WorkerEvent $event): void
+ *     {
+ *         $this->requests += $event === WorkerEvent::RequestEnd ? 1 : 0;
+ *     }
+ * };
+ * $lifecycle = new WorkerLifecycle();
+ * $lifecycle->addHook($metrics);
+ * $lifecycle->emit(WorkerEvent::RequestBegin);
+ * $lifecycle->emit(WorkerEvent::RequestEnd);
+ *
+ * assert($metrics->requests === 1 && $lifecycle->uptimeSeconds() >= 0.0);
+ * ```
  *
  * References: SPEC-001 §8; PSR-3 §1.3 (exceptions in context). ARFA 1.3
  * P5: observable lifecycle.
@@ -64,6 +87,9 @@ final class WorkerLifecycle
 
     private ?ErrorHandler $errorHandler = null;
 
+    /** Whether PHP's error log already names a failure of the logger or the error handler. */
+    private bool $lossNamed = false;
+
     public function __construct(
         private readonly LoggerInterface $logger = new NullLogger(),
     ) {
@@ -77,20 +103,24 @@ final class WorkerLifecycle
 
     public function emit(WorkerEvent $event): void
     {
-        $this->logger->debug('KaririCode\Runtime worker event', [
-            'event' => $event->value,
-            'uptime' => $this->uptimeSeconds(),
-        ]);
+        try {
+            $this->logger->debug('KaririCode\Runtime worker event', [
+                'event' => $event->value,
+                'uptime' => $this->uptimeSeconds(),
+            ]);
+        } catch (Throwable $failure) {
+            $this->nameLoss($failure);
+        }
 
         foreach ($this->hooks as $hook) {
             try {
                 $hook->onWorkerEvent($event);
             } catch (Throwable $exception) {
-                $this->logger->error('WorkerLifecycleHook failed', [
+                $this->record(fn() => $this->logger->error('WorkerLifecycleHook failed', [
                     'hook' => $hook::class,
                     'event' => $event->value,
                     'exception' => $exception,
-                ]);
+                ]));
             }
         }
     }
@@ -104,16 +134,18 @@ final class WorkerLifecycle
         $this->errorHandler = $errorHandler;
     }
 
-    /** The request handler threw; the client received a generic 500. */
+    /** A request failed; the driver sends the generic 500 after this call. */
     public function requestFailed(Throwable $exception): void
     {
-        if ($this->errorHandler === null) {
-            $this->logger->error('Unhandled exception while handling a request', [
-                'exception' => $exception,
-            ]);
-        } else {
-            $this->errorHandler->report($exception);
-        }
+        $this->record(function () use ($exception): void {
+            if ($this->errorHandler === null) {
+                $this->logger->error('Unhandled exception while handling a request', [
+                    'exception' => $exception,
+                ]);
+            } else {
+                $this->errorHandler->report($exception);
+            }
+        });
 
         $this->emit(WorkerEvent::RequestFailed);
     }
@@ -121,19 +153,19 @@ final class WorkerLifecycle
     /** The server delivered a request that could not be decoded (400). */
     public function requestRejected(Throwable $exception): void
     {
-        $this->logger->warning('Malformed request rejected before reaching the handler', [
+        $this->record(fn() => $this->logger->warning('Malformed request rejected before reaching the handler', [
             'exception' => $exception,
-        ]);
+        ]));
     }
 
     /** The worker stops serving so its process manager can replace it. */
     public function recycling(RecycleReason $reason): void
     {
-        $this->logger->info('Worker recycling', [
+        $this->record(fn() => $this->logger->info('Worker recycling', [
             'reason' => $reason->name,
             'memory_bytes' => memory_get_usage(true),
             'uptime' => $this->uptimeSeconds(),
-        ]);
+        ]));
 
         if ($reason === RecycleReason::MemoryLimit) {
             $this->emit(WorkerEvent::MemoryLimitExceeded);
@@ -143,5 +175,33 @@ final class WorkerLifecycle
     public function uptimeSeconds(): float
     {
         return (hrtime(true) - $this->startNs) / 1_000_000_000;
+    }
+
+    /**
+     * @param Closure(): void $write a call to the logger or the error handler
+     */
+    private function record(Closure $write): void
+    {
+        try {
+            $write();
+        } catch (Throwable $failure) {
+            $this->nameLoss($failure);
+        }
+    }
+
+    private function nameLoss(Throwable $failure): void
+    {
+        if ($this->lossNamed) {
+            return;
+        }
+
+        $this->lossNamed = true;
+
+        error_log(sprintf(
+            'KaririCode\Runtime: the logger or the error handler threw %s at %s:%d; records of this worker may be missing',
+            get_debug_type($failure),
+            $failure->getFile(),
+            $failure->getLine(),
+        ));
     }
 }

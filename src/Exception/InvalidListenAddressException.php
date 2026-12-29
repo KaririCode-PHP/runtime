@@ -30,7 +30,17 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     ListenAddress::parse('[::1:8080');   // InvalidListenAddressException RT_9411
+ * ```php
+ * use KaririCode\Runtime\Exception\InvalidListenAddressException;
+ * use KaririCode\Runtime\ValueObject\ListenAddress;
+ *
+ * try {
+ *     ListenAddress::fromString('[::1:8080');
+ * } catch (InvalidListenAddressException $refused) {
+ *     assert($refused->listen === '[::1:8080');
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-006; KaririCode Specification 4.8.1 §8.4; ADR-008,
  * ADR-010.

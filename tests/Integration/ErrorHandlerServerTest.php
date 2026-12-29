@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -85,6 +86,7 @@ final class ErrorHandlerServerTest extends TestCase
         file_put_contents(self::$reports, '');
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aWarningBecomesAFailedRequestReportedUnderTheRequestId(): void
     {
@@ -95,6 +97,7 @@ final class ErrorHandlerServerTest extends TestCase
         self::assertSame(['req-42 ErrorException: file_get_contents(/nonexistent/settings.json): Failed to open stream: No such file or directory'], $this->reports());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aFailedRequestIsReportedOnceAndItsDetailsStayOutOfTheResponse(): void
     {

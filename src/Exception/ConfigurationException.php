@@ -30,7 +30,19 @@ namespace KaririCode\Runtime\Exception;
  *
  * Example:
  *
- *     try { $runtime->run($handler); } catch (ConfigurationException $e) { exit(78); }
+ * ```php
+ * use KaririCode\Runtime\Enum\DriverType;
+ * use KaririCode\Runtime\Exception\ConfigurationException;
+ * use KaririCode\Runtime\Exception\RtCode;
+ * use KaririCode\Runtime\ValueObject\WorkerConfig;
+ *
+ * try {
+ *     new WorkerConfig(DriverType::PhpFpm, workers: 0);
+ * } catch (ConfigurationException $refused) {
+ *     assert($refused->errorCode === RtCode::InvalidWorkerSetting);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: KaririCode Specification 4.8.1 §8.4; ADR-008, ADR-010.
  *

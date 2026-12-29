@@ -30,7 +30,19 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *
  * Example:
  *
- *     new Runtime(driver: DriverType::Swoole);   // without ext-swoole: DriverUnavailableException RT_9401
+ * ```php
+ * use KaririCode\Runtime\Configuration\Environment;
+ * use KaririCode\Runtime\Enum\DriverType;
+ * use KaririCode\Runtime\Exception\DriverUnavailableException;
+ * use KaririCode\Runtime\Exception\RtCode;
+ *
+ * try {
+ *     DriverType::fromEnvironment(new Environment(['RR_MODE' => 'jobs']));
+ * } catch (DriverUnavailableException $refused) {
+ *     assert($refused->errorCode === RtCode::DriverUnavailable);
+ * }
+ * assert(isset($refused));
+ * ```
  *
  * References: ADR-001; KaririCode Specification 4.8.1 §8.4; ADR-008,
  * ADR-010.

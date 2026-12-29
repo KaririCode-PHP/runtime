@@ -13,6 +13,7 @@ use KaririCode\Runtime\Exception\MissingDependencyException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Psr\Http\Message\StreamInterface;
+use Throwable;
 
 // ── HttpMessageFactory ───────────────────────────────────────────────
 // PSR-7 boundary of the runtime, built on kariricode/http:
@@ -34,7 +35,12 @@ use Psr\Http\Message\StreamInterface;
 // a large download never materialises in worker memory.
 //
 // Failures never leak details: the 500 body is a fixed JSON document;
-// the exception goes to PSR-3 (CWE-209, OWASP A05:2021).
+// the exception goes to PSR-3 (CWE-209, OWASP A05:2021). While PHP still
+// holds the output, a response that fails as it is sent leaves nothing
+// in that 500: emit() takes its headers back by name, because
+// header_remove() without a name would also take what the front
+// controller set itself (security headers), and emitServerError()
+// empties PHP's buffer.
 // ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -52,8 +58,23 @@ use Psr\Http\Message\StreamInterface;
  *
  * Example:
  *
- *     $factory = new HttpMessageFactory();
- *     $factory->emit($kernel->handle($factory->fromGlobals()));
+ * ```php
+ * use KaririCode\Runtime\Core\Http\HttpMessageFactory;
+ *
+ * $factory = new HttpMessageFactory();
+ * $request = $factory->fromSwoole(
+ *     server: ['request_method' => 'POST', 'request_uri' => '/orders'],
+ *     headers: ['host' => 'shop.test', 'content-type' => 'application/json'],
+ *     cookies: [],
+ *     query: [],
+ *     parsedBody: null,
+ *     files: [],
+ *     body: '{"quantity":2}',
+ * );
+ *
+ * assert($request->getMethod() === 'POST' && (string) $request->getBody() === '{"quantity":2}');
+ * assert($factory->serverErrorResponse()->getStatusCode() === 500);
+ * ```
  *
  * References: SPEC-001 §9; CWE-209 (no details in error responses).
  * ARFA 1.3 P4: one HTTP boundary.
@@ -127,6 +148,9 @@ final class HttpMessageFactory
      * are reshaped into $_SERVER conventions (REQUEST_METHOD, HTTP_HOST,
      * REMOTE_ADDR…) so getServerParams() means the same thing under
      * every driver and middleware such as trusted-proxy resolution works.
+     * As in $_SERVER, header names that differ only in "-" and "_" become
+     * one key and the last one counts, so a proxy in front must drop names
+     * with an underscore.
      *
      * @param array<array-key, mixed> $server Swoole\Http\Request::$server
      * @param array<array-key, mixed> $headers Swoole\Http\Request::$header
@@ -185,6 +209,13 @@ final class HttpMessageFactory
 
     // ── SAPI emission ────────────────────────────────────────────────────
 
+    /**
+     * Writes a response through the SAPI. When its body fails before any
+     * output left PHP, the headers it had set are removed again, so the
+     * generic 500 does not carry them.
+     *
+     * @throws Throwable what the body stream throws while it is read
+     */
     public function emit(ResponseInterface $response): void
     {
         $this->discardApplicationBuffers();
@@ -204,13 +235,20 @@ final class HttpMessageFactory
             http_response_code($status);
         }
 
-        $this->emitBody($response->getBody());
+        try {
+            $this->emitBody($response->getBody());
+        } catch (Throwable $exception) {
+            self::removeHeadersOf($response);
+
+            throw $exception;
+        }
     }
 
     /**
-     * Best-effort generic 500. When the application already flushed
-     * output, the status line is on the wire and appending a JSON body
-     * would corrupt the response, so nothing more is sent.
+     * Best-effort generic 500, without the output that PHP still holds.
+     * When output already left PHP, the status line is on the wire and
+     * appending a JSON body would corrupt the response, so nothing more
+     * is sent.
      */
     public function emitServerError(): void
     {
@@ -218,6 +256,10 @@ final class HttpMessageFactory
 
         if (headers_sent()) {
             return;
+        }
+
+        if (self::bufferAllows(PHP_OUTPUT_HANDLER_CLEANABLE)) {
+            ob_clean();
         }
 
         $this->emit($this->serverErrorResponse());
@@ -255,10 +297,33 @@ final class HttpMessageFactory
         }
     }
 
+    private static function removeHeadersOf(ResponseInterface $response): void
+    {
+        if (headers_sent()) {
+            return;
+        }
+
+        foreach (array_keys($response->getHeaders()) as $name) {
+            header_remove((string) $name);
+        }
+    }
+
+    /**
+     * Stops at a buffer that PHP does not let go, such as ob_gzhandler
+     * after its first flush: what it holds stays part of the response.
+     */
     private function discardApplicationBuffers(): void
     {
-        while (ob_get_level() > $this->bufferBaseline) {
+        while (ob_get_level() > $this->bufferBaseline && self::bufferAllows(PHP_OUTPUT_HANDLER_REMOVABLE)) {
             ob_end_clean();
         }
+    }
+
+    /** Whether PHP lets the innermost output buffer be cleaned or removed; false without a buffer. */
+    private static function bufferAllows(int $flag): bool
+    {
+        $status = ob_get_status();
+
+        return isset($status['flags']) && is_int($status['flags']) && ($status['flags'] & $flag) !== 0;
     }
 }

@@ -5,13 +5,16 @@ declare(strict_types=1);
 namespace KaririCode\Runtime\Tests\Unit\Core\Http;
 
 use KaririCode\Runtime\Core\Http\HttpMessageFactory;
+use KaririCode\Runtime\Tests\Fixture\BrokenBody;
 use KaririCode\Runtime\Tests\Fixture\SapiHeaders;
 use KaririCode\Http\Core\Message\Response;
 use KaririCode\Http\Core\Message\Stream;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\StreamInterface;
 use Psr\Http\Message\UploadedFileInterface;
+use RuntimeException;
 
 final class HttpMessageFactoryTest extends TestCase
 {
@@ -76,6 +79,24 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame('2', $request->getProtocolVersion());
         self::assertSame(['session' => 's1'], $request->getCookieParams());
         self::assertSame('{"sku":42}', (string) $request->getBody());
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function aRequestHeaderNeverReplacesTheClientAddress(): void
+    {
+        $request = $this->factory->fromSwoole(
+            server: ['request_method' => 'GET', 'request_uri' => '/', 'remote_addr' => '203.0.113.7'],
+            headers: ['host' => 'api.example.com', 'x-forwarded-for' => '10.0.0.1', 'remote-addr' => '127.0.0.1', 'remote_addr' => '127.0.0.1'],
+            cookies: [],
+            query: [],
+            parsedBody: null,
+            files: [],
+            body: '',
+        );
+
+        self::assertSame('203.0.113.7', $request->getServerParams()['REMOTE_ADDR']);
+        self::assertSame('10.0.0.1', $request->getHeaderLine('X-Forwarded-For'));
     }
 
     #[Test]
@@ -221,6 +242,7 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame(200, SapiHeaders::$status);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function strayOutputAfterFromGlobalsIsDiscardedByEmit(): void
     {
@@ -232,6 +254,7 @@ final class HttpMessageFactoryTest extends TestCase
         self::assertSame('body', (string) ob_get_clean());
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function emitServerErrorAfterHeadersWereSentDropsTheApplicationsBuffers(): void
     {
@@ -251,6 +274,82 @@ final class HttpMessageFactoryTest extends TestCase
 
         self::assertTrue($closed, 'the buffer the application opened is gone');
         self::assertSame('', $output, 'appending a JSON body to a response on the wire would corrupt it');
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function nothingOfAResponseThatFailsWhileItIsSentReachesTheGeneric500(): void
+    {
+        SapiHeaders::record();
+        $failure = null;
+
+        try {
+            ob_start(); // the buffer PHP opens itself with output_buffering = 4096
+            \KaririCode\Runtime\Core\Http\header('X-Frame-Options: DENY'); // set by the front controller itself
+            $this->factory->fromGlobals();
+
+            try {
+                $this->factory->emit(new Response(200, '', ['Set-Cookie' => ['sid=abc'], 'Cache-Control' => 'public', 'Content-Length' => '1000'], new BrokenBody('first row;')));
+            } catch (RuntimeException $exception) {
+                $failure = $exception;
+                $this->factory->emitServerError();
+            }
+
+            $output = (string) ob_get_clean();
+        } finally {
+            SapiHeaders::stop();
+        }
+
+        self::assertSame('the stream failed', $failure?->getMessage());
+        self::assertSame('{"error":"Internal Server Error"}', $output);
+        self::assertSame([['X-Frame-Options: DENY', true, 0], ['Content-Type: application/json', true, 500]], SapiHeaders::$headers);
+        self::assertSame(500, SapiHeaders::$status);
+    }
+
+    #[Test]
+    public function aBodyThatFailsAfterOutputLeftRemovesNoHeaders(): void
+    {
+        SapiHeaders::record(alreadySent: true);
+        $failure = null;
+
+        try {
+            ob_start();
+            $this->factory->fromGlobals();
+
+            try {
+                $this->factory->emit(new Response(200, '', ['Cache-Control' => 'public'], new BrokenBody('first row;')));
+            } catch (RuntimeException $exception) {
+                $failure = $exception;
+            }
+
+            $output = (string) ob_get_clean();
+        } finally {
+            SapiHeaders::stop();
+        }
+
+        self::assertSame('the stream failed', $failure?->getMessage());
+        self::assertSame('first row;', $output);
+        self::assertSame([], SapiHeaders::$removals, 'PHP warns about a header removed after the headers were sent');
+    }
+
+    #[Test]
+    public function aBufferThatPhpDoesNotCleanKeepsWhatItHolds(): void
+    {
+        SapiHeaders::record();
+        error_clear_last();
+
+        try {
+            ob_start(static fn(string $output): string => $output, 0, PHP_OUTPUT_HANDLER_REMOVABLE);
+            echo 'before the request ';
+            $this->factory->fromGlobals();
+            $this->factory->emitServerError();
+            $output = (string) ob_get_clean();
+        } finally {
+            SapiHeaders::stop();
+        }
+
+        self::assertSame('before the request {"error":"Internal Server Error"}', $output);
+        self::assertNull(error_get_last(), 'ob_clean() on such a buffer raises a notice');
     }
 
     #[Test]
@@ -273,7 +372,7 @@ final class HttpMessageFactoryTest extends TestCase
         $body->method('isSeekable')->willReturn(false);
         $body->method('isReadable')->willReturn(false);
         $body->method('eof')->willReturn(false);
-        $body->method('read')->willThrowException(new \RuntimeException('the stream is not readable'));
+        $body->method('read')->willThrowException(new RuntimeException('the stream is not readable'));
         $body->method('__toString')->willReturn('rendered');
 
         ob_start();

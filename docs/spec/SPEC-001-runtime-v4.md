@@ -3,9 +3,9 @@
 | Field | Value |
 |---|---|
 | Package | `kariricode/runtime` |
-| Version | 6.2.0 |
+| Version | 6.3.0 |
 | Architecture | ARFA 1.3 — **Level 1 (Structural)**: P1, P4, P5 |
-| Code quality | KaririCode Specification 4.8.1 ([QD-V480-COMPLIANCE](../quality/QD-V480-COMPLIANCE.md)) |
+| Code quality | KaririCode Specification 4.11.0 ([QD-V4110-COMPLIANCE](../quality/QD-V4110-COMPLIANCE.md)) |
 | Error codes | RT 9400–9499 (`RtCode`, kariricode/exception) |
 | PHP | ^8.4 |
 | Runtime dependencies | PSR (container, http-message, http-server-handler, log), kariricode/contract (DI ports, the error-handling port), kariricode/exception (family bases) |
@@ -62,8 +62,8 @@ Runtime::run(handler): never
 
 1. `RequestBegin` and `RequestEnd` are emitted once per request, `RequestEnd` even when restoration fails.
 2. Every served request counts toward `requestsServed`, `maxRequests` and `avgRequestMs` (mean over handled + failed).
-3. A handler exception is logged at `error` with the Throwable under the PSR-3 `exception` key, emits `RequestFailed`, and is answered with `{"error":"Internal Server Error"}`. Details never reach the client (CWE-209, OWASP A05:2021).
-4. `RequestSandbox::after()` restores every service, then raises RT_9430 if any failed; the exception ends the worker.
+3. A handler exception is logged at `error` with the Throwable under the PSR-3 `exception` key, emits `RequestFailed`, and is answered with `{"error":"Internal Server Error"}`. Details never reach the client (CWE-209, OWASP A05:2021). The answer does not depend on the logger, the error handler or a hook: what they throw is caught (§8).
+4. `RequestSandbox::after()` restores every service, then raises RT_9430 if any failed; the exception ends the worker. A service registered between `before()` and `after()` is captured by `register()` and restored with the others; an identifier that `before()` captured keeps that snapshot when its service is replaced; no snapshot outlives `after()` (ADR-012). What a service held before it was registered is taken as clean.
 5. Requests in one process are strictly sequential (precondition of the sandbox; Swoole enforces it with `enable_coroutine => false`).
 
 ## 6. Environment Variables
@@ -109,7 +109,7 @@ With an error handler (4.1.0, ADR-009), what the runtime does not catch is the n
 | `MemoryLimitExceeded` | `worker.memory_limit_exceeded` | memory recycle |
 | `Stopping` | `worker.stopping` | every exit path (recycle, server shutdown) |
 
-PSR-3 records: `error` (handler failure without an error handler, hook failure, with `exception`), `warning` (malformed RoadRunner payload), `info` (recycle reason, memory, uptime), `debug` (every event). `RuntimeResult` provides handled/failed counts, failure rate, uptime, peak memory and mean duration. Traces and profiles are delegated to hooks and PSR-15 middleware: the package stays free of non-PSR dependencies.
+PSR-3 records: `error` (handler failure without an error handler, hook failure, with `exception`), `warning` (malformed RoadRunner payload), `info` (recycle reason, memory, uptime), `debug` (every event). When the logger or the error handler itself throws, that record is lost and the worker goes on; the first such failure of a worker (under PHP-FPM, of a request) is named in PHP's error log by class, file and line, without its message. `RuntimeResult` provides handled/failed counts, failure rate, uptime, peak memory and mean duration. Traces and profiles are delegated to hooks and PSR-15 middleware: the package stays free of non-PSR dependencies.
 
 ## 9. HTTP Boundary
 
@@ -117,9 +117,12 @@ PSR-3 records: `error` (handler failure without an error handler, hook failure, 
 
 **SAPI emission** (FrankenPHP, PHP-FPM), after laminas-httphandlerrunner:
 
-1. `fromGlobals()` records the output-buffer level and opens a request buffer; stray output is discarded before emission (with `output_buffering=0`, the default without php.ini, one stray byte would otherwise send the headers).
+1. `fromGlobals()` records the output-buffer level and opens a request buffer; stray output is discarded before emission (with `output_buffering=0`, the default without php.ini, one stray byte would otherwise send the headers). A buffer that PHP does not let go (`ob_gzhandler` after its first flush, or one opened without `PHP_OUTPUT_HANDLER_REMOVABLE`) stays open, and what it holds is the beginning of the body.
 2. Headers are sent with the status as `header()`'s third argument; the first value replaces, except `Set-Cookie`, which always appends. `http_response_code()` is set last: PHP turns a `Location` response into 302 unless the status is already 201/3xx.
 3. The body streams in 8 KiB chunks after `rewind()`; nothing is sent twice once headers are out.
+4. When the body fails while it is sent and no output has left PHP, `emit()` removes the headers it had set, by name, and `emitServerError()` empties the output buffer, where PHP lets it be cleaned, before it writes the generic 500. With `zlib.output_compression` on, PHP does not let go of what it has compressed (from 16 KiB on, or from the size the setting names), and the generic 500 stands after it. Headers of other names, set with `header()` by the front controller or the application, stay. Once output has left PHP (with `output_buffering=0` from the first chunk on, else when that buffer is full), the response is cut and nothing more is sent.
+
+**Swoole emission.** The driver reads the whole body, then sets the status and the headers, each with the list of its values, and `end()` sends all of it: a body that fails leaves nothing in the generic 500.
 
 ## 10. Server Configuration
 
@@ -179,7 +182,7 @@ http:
 | E-007 | Hooks: computed values only | ✅ `RequestSandbox::$serviceIds`, `RequestCycle::$requestsServed`; time-dependent values stay methods |
 | E-008 | Type taxonomy | ✅ value objects: `WorkerConfig`, `ListenAddress`, `RuntimeResult`, `SandboxSnapshot`, `Environment`; entities with asymmetric visibility: `RequestSandbox`, `RequestCycle` |
 | E-009 | Declared conformance level | ✅ `extra.kariricode.arfa.level = 1` (4.0.4 declared a non-existent level 3) |
-| E-010 | Canonical version | ✅ ARFA 1.3 / KaririCode Specification V4.3.3 |
+| E-010 | Canonical version | ✅ ARFA 1.3 / KaririCode Specification 4.11.0 |
 | E-011 | PayloadState history | N/A |
 | E-012 | AdaptiveContext budget | N/A |
 
@@ -230,9 +233,9 @@ The last column is the QD-V433 record; CI confirms it on PHP 8.4 and, with the l
 | `src/Core/Sandbox` | 2 | RequestSandbox, SandboxSnapshot |
 | `src/ValueObject` | 3 | ListenAddress, RuntimeResult, WorkerConfig |
 | `src` | 1 | Runtime |
-| **src total** | **33** | 2,741 lines |
-| `tests` | 33 | Unit (18), Integration (1 + front controller), Conformance (2), fixtures, SAPI seams, bootstrap |
-| `docs` | 10 | ADR-001–008, SPEC-001, QD-V433-COMPLIANCE |
+| **src total** | **33** | |
+| `tests` | 50 | Unit (19), Integration (2 + 2 front controllers), Conformance (6), fixtures and stand-ins for the servers (20), bootstrap |
+| `docs` | 17 | ADR-001–012, SPEC-001, four quality records |
 | root | 17 | README, CHANGELOG, CONTRIBUTING, SECURITY, LICENSE, composer.json, composer.lock, devkit.php, phpunit.xml.dist, phpstan.neon, psalm.xml, infection.json5, .php-cs-fixer.dist.php, .gitignore, .gitattributes, `.github/workflows/ci.yml`, `tools/` (complexity, SBOM, secret scan) |
 | `stubs` | 1 | FrankenPHP function signature for static analysis |
 
@@ -340,5 +343,5 @@ Refuted during review: OpenSwoole incompatibility — v22 keeps the `\Swoole` na
 
 ---
 
-*KaririCode\Runtime 4.0.5 — ARFA 1.3 Level 1 · KaririCode Specification V4.3.3*
+*KaririCode\Runtime 6.3.0 — ARFA 1.3 Level 1 · KaririCode Specification 4.11.0*
 *© 2025-2026 Walmir Silva. MIT License. Patent Pending.*

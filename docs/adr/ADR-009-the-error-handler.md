@@ -66,8 +66,8 @@ net, `ErrorHandling\ErrorHandler` with `install()` and `report()`
 
 ### Negative
 
-- The generic 500 does not carry the correlation ID: the bracket answers
-  before it reports, and the answer stays the one of 4.0.5. The report
+- The generic 500 does not carry the correlation ID: the answer stays the
+  one of 4.0.5. The report, which the bracket makes before it answers,
   carries it.
 - With a handler, a warning that an application used to ignore fails the
   request. That is the purpose of the net, and the reason it is opt-in in

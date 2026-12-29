@@ -8,6 +8,7 @@ use KaririCode\Runtime\Exception\InvalidListenAddressException;
 use KaririCode\Runtime\Exception\RtCode;
 use KaririCode\Runtime\ValueObject\ListenAddress;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -53,6 +54,7 @@ final class ListenAddressTest extends TestCase
     }
 
     #[DataProvider('invalidAddresses')]
+    #[Group('fail-closed')]
     #[Test]
     public function rejectsInvalidFormsWithTheReason(string $listen, string $reason): void
     {

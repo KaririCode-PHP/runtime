@@ -10,6 +10,7 @@ use KaririCode\Runtime\Enum\RecycleReason;
 use KaririCode\Runtime\Exception\ConfigurationException;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -45,6 +46,7 @@ final class WorkerConfigTest extends TestCase
      * @param array{workers?: int, maxRequests?: int, listen?: string, memoryLimitMb?: int} $arguments
      */
     #[DataProvider('invalidArguments')]
+    #[Group('fail-closed')]
     #[Test]
     public function invariantsAreEnforced(array $arguments): void
     {
@@ -85,6 +87,7 @@ final class WorkerConfigTest extends TestCase
         self::assertTrue($config->http2);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function malformedVariableFailsAtBoot(): void
     {

@@ -40,11 +40,12 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     try {
- *         $runtime = Runtime::boot($handler);
- *     } catch (ConfigurationException $e) {
- *         $unavailable = $e->errorCode === RtCode::DriverUnavailable;
- *     }
+ * ```php
+ * use KaririCode\Runtime\Exception\RtCode;
+ *
+ * assert(RtCode::DriverUnavailable->value === 9401);
+ * assert(RtCode::prefix() === 'RT');
+ * ```
  *
  * References: ADR-008; Spec V4.3.3 §8.4; the registry of record,
  * CODE-BLOCKS.md of kariricode/exception. ARFA 1.3 P5: stable,

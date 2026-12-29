@@ -15,6 +15,7 @@ use KaririCode\Runtime\Tests\Fixture\RecordingErrorHandler;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\TestRuntimeDriver;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -103,6 +104,7 @@ final class RuntimeTest extends TestCase
         self::assertSame($second, $runtime->errorHandler);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function unavailableExplicitDriverFailsInsteadOfFallingBack(): void
     {
@@ -113,6 +115,7 @@ final class RuntimeTest extends TestCase
         Runtime::boot(new WorkerConfig(DriverType::FrankenPhp));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function roadRunnerRequiresItsHttpMode(): void
     {
@@ -121,6 +124,7 @@ final class RuntimeTest extends TestCase
         Runtime::boot(new WorkerConfig(DriverType::RoadRunner));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function swooleWithoutTheExtensionFailsNamingIt(): void
     {

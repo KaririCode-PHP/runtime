@@ -38,7 +38,33 @@ use Psr\Log\NullLogger;
  *
  * Example:
  *
- *     $runtime = (new RuntimeFactory())($container);
+ * ```php
+ * use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+ * use KaririCode\Runtime\Provider\RuntimeFactory;
+ * use Psr\Container\ContainerInterface;
+ *
+ * $container = new class implements ContainerInterface {
+ *     public RequestSandbox $sandbox;
+ *
+ *     public function __construct()
+ *     {
+ *         $this->sandbox = new RequestSandbox();
+ *     }
+ *
+ *     public function get(string $id): mixed
+ *     {
+ *         return $this->sandbox;
+ *     }
+ *
+ *     public function has(string $id): bool
+ *     {
+ *         return $id === RequestSandbox::class;
+ *     }
+ * };
+ * $runtime = (new RuntimeFactory())($container);
+ *
+ * assert($runtime->sandbox === $container->sandbox);
+ * ```
  *
  * References: ADR-004, ADR-009; Spec V4.3.3 §5. ARFA 1.3 P4: no
  * framework required.

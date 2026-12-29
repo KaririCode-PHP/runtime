@@ -7,8 +7,9 @@ namespace KaririCode\Runtime\Tests\Fixture;
 /**
  * Records what HttpMessageFactory hands to the SAPI while a test records:
  * tests/Fixture/sapi_functions.php routes the factory's header(),
- * headers_sent() and http_response_code() here, since the CLI SAPI keeps
- * no header list to inspect. Outside recording, the real functions run.
+ * header_remove(), headers_sent() and http_response_code() here, since the
+ * CLI SAPI keeps no header list to inspect. Outside recording, the real
+ * functions run.
  */
 final class SapiHeaders
 {
@@ -19,6 +20,9 @@ final class SapiHeaders
     /** @var list<array{string, bool, int}> header line, replace flag, status code */
     public static array $headers = [];
 
+    /** @var list<string> names given to header_remove() */
+    public static array $removals = [];
+
     public static int $status = 200;
 
     public static function record(bool $alreadySent = false): void
@@ -26,6 +30,7 @@ final class SapiHeaders
         self::$recording = true;
         self::$sent = $alreadySent;
         self::$headers = [];
+        self::$removals = [];
         self::$status = 200;
     }
 

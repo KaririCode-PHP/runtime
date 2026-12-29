@@ -44,8 +44,45 @@ use Psr\Container\ContainerInterface;
  *
  * Example:
  *
- *     (new RuntimeServiceProvider())->register($container);
- *     $container->get(Runtime::class)->run($kernel);
+ * ```php
+ * use KaririCode\Contract\DI\BindableContainer;
+ * use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+ * use KaririCode\Runtime\Provider\RuntimeServiceProvider;
+ * use KaririCode\Runtime\Runtime;
+ * use Psr\Container\ContainerInterface;
+ *
+ * $container = new class implements BindableContainer, ContainerInterface {
+ *     private array $factories = [];
+ *     private array $services = [];
+ *
+ *     public function bind(
+ *         string $abstract,
+ *         callable|string|null $concrete,
+ *         bool $singleton = false,
+ *     ): void
+ *     {
+ *         $this->factories[$abstract] = $concrete;
+ *     }
+ *
+ *     public function instance(string $abstract, mixed $value): void
+ *     {
+ *         $this->services[$abstract] = $value;
+ *     }
+ *
+ *     public function has(string $id): bool
+ *     {
+ *         return isset($this->services[$id]) || isset($this->factories[$id]);
+ *     }
+ *
+ *     public function get(string $id): mixed
+ *     {
+ *         return $this->services[$id] ??= $this->factories[$id]($this);
+ *     }
+ * };
+ * (new RuntimeServiceProvider())->register($container);
+ *
+ * assert($container->get(Runtime::class)->sandbox === $container->get(RequestSandbox::class));
+ * ```
  *
  * References: ADR-004; kariricode/contract DI\ServiceProvider; Spec V4.3.3
  * §5. ARFA 1.3 P4: integration through ports.

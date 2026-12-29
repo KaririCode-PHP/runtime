@@ -38,6 +38,10 @@ use Swoole\Http\Server;
 // Multi-value headers are passed to Response::header() as one array:
 // repeated calls with the same key overwrite, which would drop all but
 // the last Set-Cookie. Selection is always explicit (never detected).
+//
+// The whole body is read before the status and the headers are set:
+// Swoole keeps them until end(), so a body that failed after them would
+// leave them in the generic 500.
 // ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -56,7 +60,19 @@ use Swoole\Http\Server;
  *
  * Example:
  *
- *     Runtime::boot(new WorkerConfig(DriverType::Swoole, workers: 8, listen: '[::]:8080'))->run($kernel);
+ * ```php
+ * // illustrative: needs ext-swoole or OpenSwoole, and starts an HTTP server
+ * use KaririCode\Runtime\Core\Driver\SwooleDriver;
+ * use KaririCode\Runtime\Core\Http\HttpMessageFactory;
+ * use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+ * use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+ * use KaririCode\Runtime\Enum\DriverType;
+ * use KaririCode\Runtime\ValueObject\WorkerConfig;
+ *
+ * $driver = new SwooleDriver(new RequestSandbox(), new WorkerLifecycle(), new HttpMessageFactory());
+ * $driver->configure(new WorkerConfig(DriverType::Swoole, workers: 8, listen: '[::]:8080'));
+ * $driver->serve($kernel);   // the application's PSR-15 handler
+ * ```
  *
  * References: ADR-006; SPEC-001 §4, §10. ARFA 1.3 P4: transport adapter.
  *
@@ -161,19 +177,21 @@ final class SwooleDriver implements RuntimeDriver
 
     private function write(Response $response, ResponseInterface $psrResponse): void
     {
-        $response->status($psrResponse->getStatusCode(), $psrResponse->getReasonPhrase());
-
-        foreach ($psrResponse->getHeaders() as $name => $values) {
-            $response->header((string) $name, $values);
-        }
-
         $body = $psrResponse->getBody();
 
         if ($body->isSeekable()) {
             $body->rewind();
         }
 
-        $response->end($body->getContents());
+        $content = $body->getContents();
+
+        $response->status($psrResponse->getStatusCode(), $psrResponse->getReasonPhrase());
+
+        foreach ($psrResponse->getHeaders() as $name => $values) {
+            $response->header((string) $name, $values);
+        }
+
+        $response->end($content);
         $this->responseEnded = true;
     }
 

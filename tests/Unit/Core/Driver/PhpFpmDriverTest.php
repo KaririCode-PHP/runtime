@@ -15,6 +15,7 @@ use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
 use LogicException;
 use KaririCode\Http\Core\Message\Response;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
@@ -65,6 +66,7 @@ final class PhpFpmDriverTest extends TestCase
         );
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function failureAnswersGeneric500AndLogsTheException(): void
     {

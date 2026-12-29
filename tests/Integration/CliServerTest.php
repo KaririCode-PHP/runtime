@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Runtime\Tests\Integration;
 
+use PHPUnit\Framework\Attributes\Group;
+use PHPUnit\Framework\Attributes\RequiresPhpExtension;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -31,7 +33,7 @@ final class CliServerTest extends TestCase
         self::$port = (int) substr($name, (int) strrpos($name, ':') + 1);
 
         $process = proc_open(
-            [PHP_BINARY, '-S', '127.0.0.1:' . self::$port, __DIR__ . '/Fixture/front-controller.php'],
+            [PHP_BINARY, '-d', 'output_buffering=0', '-d', 'display_errors=0', '-S', '127.0.0.1:' . self::$port, __DIR__ . '/Fixture/front-controller.php'],
             [1 => ['file', '/dev/null', 'w'], 2 => ['file', '/dev/null', 'w']],
             $pipes,
         );
@@ -113,6 +115,7 @@ final class CliServerTest extends TestCase
         self::assertSame(md5(str_repeat('0123456789abcdef', 65536)), md5($response['body']));
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function failureAnswersGeneric500WithoutDetails(): void
     {
@@ -122,12 +125,54 @@ final class CliServerTest extends TestCase
         self::assertSame('{"error":"Internal Server Error"}', $response['body']);
     }
 
+    #[Group('fail-closed')]
+    #[Test]
+    public function aBodyThatFailsWhileItIsSentLeavesNothingInTheGeneric500(): void
+    {
+        $response = $this->get('/buffered/broken-body');
+
+        self::assertSame(500, $response['status']);
+        self::assertSame('{"error":"Internal Server Error"}', $response['body']);
+        self::assertSame([], preg_grep('/\A(Set-Cookie|Cache-Control|Content-Length):/i', $response['headers']));
+        self::assertContains('X-Frame-Options: DENY', $response['headers'], 'what the front controller set itself stays');
+    }
+
+    #[Test]
+    public function aBodyThatFailsAfterItsFirstBytesLeftIsCut(): void
+    {
+        $response = $this->get('/broken-body');
+
+        self::assertSame(200, $response['status']);
+        self::assertSame('first row;', $response['body']);
+    }
+
+    #[Test]
+    public function aBufferThatCannotBeRemovedDoesNotHoldUpTheResponse(): void
+    {
+        $response = $this->get('/fixed-buffer');
+
+        self::assertSame(200, $response['status']);
+        self::assertSame('stray hello', $response['body']);
+    }
+
+    #[Group('fail-closed')]
+    #[RequiresPhpExtension('zlib')]
+    #[Test]
+    public function aFailureAfterTheApplicationFlushedItsOwnCompressionCanStillBeRead(): void
+    {
+        $response = $this->get('/buffered/gzip-then-fails', "Accept-Encoding: gzip\r\n");
+
+        self::assertSame(500, $response['status']);
+        self::assertContains('Content-Encoding: gzip', $response['headers']);
+        self::assertSame('page{"error":"Internal Server Error"}', gzdecode($response['body']));
+    }
+
     /**
      * @return array{status: int, headers: list<string>, body: string}
      */
-    private function get(string $path): array
+    private function get(string $path, string $header = ''): array
     {
-        $context = stream_context_create(['http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5]]);
+        $context = stream_context_create(['http' => ['ignore_errors' => true, 'follow_location' => 0, 'timeout' => 5, 'header' => $header]]);
         $body = file_get_contents('http://127.0.0.1:' . self::$port . $path, false, $context);
         $headers = http_get_last_response_headers() ?? [];
         $status = preg_match('#^HTTP/\S+ (\d{3})#', $headers[0] ?? '', $match) === 1 ? (int) $match[1] : 0;

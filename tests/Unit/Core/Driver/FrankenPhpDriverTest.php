@@ -13,9 +13,13 @@ use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\CallbackHandler;
 use KaririCode\Runtime\Tests\Fixture\FrankenPhpSimulator;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
+use KaririCode\Runtime\Tests\Fixture\SapiHeaders;
+use KaririCode\Runtime\Tests\Fixture\ThrowingLogger;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
 use LogicException;
 use KaririCode\Http\Core\Message\Response;
+use KaririCode\Http\Core\Message\Stream;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -72,6 +76,29 @@ final class FrankenPhpDriverTest extends TestCase
 
         self::assertSame(2, FrankenPhpSimulator::$requestsDelivered);
         self::assertSame(2, $this->driver->metrics()->requestsFailed);
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function aLoggerThatThrowsKeepsNeitherThe500NorTheNextRequestFromTheClient(): void
+    {
+        FrankenPhpSimulator::reset(pendingRequests: 3);
+        $this->driver = new FrankenPhpDriver(new RequestSandbox(), new WorkerLifecycle(new ThrowingLogger()), new HttpMessageFactory());
+        $requests = 0;
+        $errorLog = ini_set('error_log', '/dev/null');
+        SapiHeaders::record();
+
+        try {
+            $output = $this->serve(new CallbackHandler(static function () use (&$requests): Response {
+                return ++$requests === 2 ? throw new LogicException('down') : new Response(200, '', [], Stream::fromString("ok;"));
+            }));
+        } finally {
+            SapiHeaders::stop();
+            ini_set('error_log', (string) $errorLog);
+        }
+
+        self::assertSame('ok;{"error":"Internal Server Error"}ok;', $output);
+        self::assertSame([2, 1], [$this->driver->metrics()->requestsHandled, $this->driver->metrics()->requestsFailed]);
     }
 
     #[Test]

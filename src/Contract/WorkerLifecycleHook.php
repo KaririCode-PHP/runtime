@@ -29,9 +29,25 @@ use KaririCode\Runtime\Enum\WorkerEvent;
  *
  * Example:
  *
- *     $runtime->addLifecycleHook(new class implements WorkerLifecycleHook {
- *         public function onWorkerEvent(WorkerEvent $event): void { error_log($event->value); }
- *     });
+ * ```php
+ * use KaririCode\Runtime\Contract\WorkerLifecycleHook;
+ * use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+ * use KaririCode\Runtime\Enum\WorkerEvent;
+ *
+ * $hook = new class implements WorkerLifecycleHook {
+ *     public array $seen = [];
+ *
+ *     public function onWorkerEvent(WorkerEvent $event): void
+ *     {
+ *         $this->seen[] = $event->value;
+ *     }
+ * };
+ * $lifecycle = new WorkerLifecycle();
+ * $lifecycle->addHook($hook);
+ * $lifecycle->emit(WorkerEvent::Started);
+ *
+ * assert($hook->seen === ['worker.started']);
+ * ```
  *
  * References: SPEC-001 §8; Spec V4.3.3 §5. ARFA 1.3 P5: observable
  * lifecycle.

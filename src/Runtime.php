@@ -50,9 +50,10 @@ use Psr\Log\NullLogger;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * The composition root of a worker: resolves the driver, wires the shared
- * sandbox and lifecycle, serves until the driver's loop ends and exits so
- * the process manager starts a fresh worker.
+ * Serves one PSR-15 application on the server that started the process, PHP-FPM or
+ * a persistent worker, and ends the process when the worker must be replaced. It
+ * is the composition root: it resolves the driver and wires the shared sandbox
+ * and lifecycle.
  *
  * Preconditions: a detected or explicit driver must have its requirements,
  * or boot() fails with RT_9401; there is no fallback driver. A custom
@@ -60,15 +61,38 @@ use Psr\Log\NullLogger;
  *
  * Thread-safety: one instance per worker process.
  *
- * Side effects: run() installs the error handler, when there is one,
- * serves requests and ends the process with exit(0).
+ * Side effects: boot() reads the KARIRICODE_* variables when no WorkerConfig is
+ * given; run() installs the error handler, when there is one, serves requests and
+ * ends the process with exit(0).
  *
  * Example:
  *
- *     $runtime = Runtime::boot();
- *     $runtime->sandbox->register('tenant', $tenantRegistry);
- *     $runtime->useErrorHandler($errors); // optional: the process-level net
- *     $runtime->run($kernel); // never returns
+ * ```php
+ * use KaririCode\Runtime\Contract\Sandboxable;
+ * use KaririCode\Runtime\Core\Sandbox\SandboxSnapshot;
+ * use KaririCode\Runtime\Enum\DriverType;
+ * use KaririCode\Runtime\Runtime;
+ * use KaririCode\Runtime\ValueObject\WorkerConfig;
+ *
+ * $tenant = new class implements Sandboxable {
+ *     public string $current = 'acme';
+ *
+ *     public function snapshot(): SandboxSnapshot
+ *     {
+ *         return SandboxSnapshot::capture('tenant', ['current' => $this->current]);
+ *     }
+ *
+ *     public function restore(SandboxSnapshot $snapshot): void
+ *     {
+ *         $this->current = $snapshot->state['current'];
+ *     }
+ * };
+ * $runtime = Runtime::boot(new WorkerConfig(DriverType::PhpFpm));
+ * $runtime->sandbox->register('tenant', $tenant);
+ *
+ * assert($runtime->metrics()->totalRequests() === 0);
+ * // $runtime->run($kernel) serves with the application's PSR-15 handler and never returns
+ * ```
  *
  * References: ADR-001, ADR-005, ADR-009; SPEC-001 §2. ARFA 1.3 P1: an
  * explicit composition root.

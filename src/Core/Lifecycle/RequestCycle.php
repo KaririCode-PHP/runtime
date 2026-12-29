@@ -44,10 +44,23 @@ use Throwable;
  *
  * Example:
  *
- *     $cycle->run(
- *         handle: fn() => $factory->emit($handler->handle($factory->fromGlobals())),
- *         respondWithServerError: fn() => $factory->emitServerError(),
- *     );
+ * ```php
+ * use KaririCode\Runtime\Core\Lifecycle\RequestCycle;
+ * use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+ * use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+ *
+ * $cycle = new RequestCycle(new RequestSandbox(), new WorkerLifecycle());
+ * $status = 200;
+ *
+ * $cycle->run(
+ *     handle: static fn() => throw new RuntimeException('Database is down.'),
+ *     respondWithServerError: static function () use (&$status): void {
+ *         $status = 500;
+ *     },
+ * );
+ *
+ * assert($status === 500 && $cycle->requestsFailed === 1 && $cycle->requestsServed === 1);
+ * ```
  *
  * References: ADR-002, ADR-005; SPEC-001 §5. ARFA 1.3 P5: one accounting
  * path.

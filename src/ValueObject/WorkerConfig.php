@@ -32,9 +32,10 @@ use KaririCode\Runtime\Exception\InvalidWorkerSettingException;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * The settings of a worker, each honoured by the drivers listed above:
- * driver, worker count, requests and memory before recycling, listen
- * address and HTTP/2.
+ * Says how a worker serves and when it is replaced: the driver; the requests
+ * (FrankenPHP, RoadRunner and Swoole) and the memory (FrankenPHP and RoadRunner)
+ * before recycling; and, for Swoole only, the worker count, the listen address and
+ * HTTP/2.
  *
  * Preconditions: workers ≥ 1, maxRequests ≥ 0, memoryLimitMb ≥ 0 and a
  * valid listen address (RT_9410, RT_9411); fromEnvironment() reads the
@@ -47,8 +48,16 @@ use KaririCode\Runtime\Exception\InvalidWorkerSettingException;
  *
  * Example:
  *
- *     $config = new WorkerConfig(DriverType::RoadRunner, maxRequests: 1000, memoryLimitMb: 256);
- *     $reason = $config->recycleReason(1000, memory_get_usage(true)); // RecycleReason::MaxRequests
+ * ```php
+ * use KaririCode\Runtime\Enum\DriverType;
+ * use KaririCode\Runtime\Enum\RecycleReason;
+ * use KaririCode\Runtime\ValueObject\WorkerConfig;
+ *
+ * $config = new WorkerConfig(DriverType::RoadRunner, maxRequests: 1000, memoryLimitMb: 256);
+ *
+ * assert($config->recycleReason(1000, 1_048_576) === RecycleReason::MaxRequests);
+ * assert(WorkerConfig::defaultMemoryLimitMb('-1') === 0);   // no PHP limit, no recycling by memory
+ * ```
  *
  * References: ADR-003; SPEC-001 §6, §10. ARFA 1.3 P1: immutable value.
  *

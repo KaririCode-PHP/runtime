@@ -14,6 +14,7 @@ use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
 use KaririCode\Runtime\Tests\Fixture\StatefulService;
 use LogicException;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\LogLevel;
@@ -60,6 +61,7 @@ final class RequestCycleTest extends TestCase
         self::assertSame(0, $this->cycle->requestsFailed);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function failedRequestIsLoggedAnsweredAndStillIsolated(): void
     {
@@ -83,6 +85,34 @@ final class RequestCycleTest extends TestCase
         self::assertSame(1, $this->cycle->requestsFailed);
         self::assertSame(1, $this->hook->count(WorkerEvent::RequestFailed));
         self::assertCount(1, $this->logger->recordsAt(LogLevel::ERROR));
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function aRequestWhoseStateCannotBeCapturedNeverReachesTheHandler(): void
+    {
+        $service = new StatefulService(['user' => null], failOnSnapshot: true);
+        $this->sandbox->register('auth', $service);
+        $handled = 0;
+        $refused = 0;
+        $handle = static function () use (&$handled): void {
+            ++$handled;
+        };
+        $respondWithServerError = static function () use (&$refused): void {
+            ++$refused;
+        };
+
+        $this->cycle->run($handle, $respondWithServerError);
+
+        self::assertSame([0, 1], [$handled, $refused]);
+        self::assertSame(1, $this->cycle->requestsFailed);
+        self::assertCount(1, $this->logger->recordsAt(LogLevel::ERROR));
+
+        $service->failOnSnapshot = false;
+        $this->cycle->run($handle, $respondWithServerError);
+
+        self::assertSame([1, 1], [$handled, $refused], 'the next request is served');
+        self::assertSame(['user' => null], $service->state);
     }
 
     #[Test]
@@ -109,6 +139,7 @@ final class RequestCycleTest extends TestCase
         self::assertLessThan(2.5 * 1000, $metrics->avgRequestMs, 'average must be per served request');
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function requestEndIsEmittedEvenWhenRestoreFails(): void
     {
@@ -144,6 +175,7 @@ final class RequestCycleTest extends TestCase
         self::assertGreaterThanOrEqual(9.0, $this->cycle->metrics(DriverType::PhpFpm)->avgRequestMs);
     }
 
+    #[Group('fail-closed')]
     #[Test]
     public function aFailingErrorResponseStillRestoresAndEndsTheRequest(): void
     {
@@ -167,5 +199,31 @@ final class RequestCycleTest extends TestCase
         self::assertSame(['user' => null], $service->state);
         self::assertSame(1, $this->cycle->requestsFailed);
         self::assertSame(1, $this->hook->count(WorkerEvent::RequestEnd));
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function aServiceBuiltDuringAFailedRequestIsIsolatedFromTheNextOne(): void
+    {
+        $service = new StatefulService(['tenant' => null]);
+        $seen = 'not read';
+
+        $this->cycle->run(
+            function () use ($service): void {
+                $this->sandbox->register('tenant', $service);
+                $service->state = ['tenant' => 'acme'];
+
+                throw new LogicException('handler exploded');
+            },
+            static function (): void {},
+        );
+        $this->cycle->run(
+            static function () use ($service, &$seen): void {
+                $seen = $service->state['tenant'];
+            },
+            static function (): void {},
+        );
+
+        self::assertNull($seen);
     }
 }

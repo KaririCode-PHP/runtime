@@ -4,6 +4,68 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 
 ## [Unreleased]
 
+## [6.3.0] — 2026-12-28
+
+### Security
+
+- A `Sandboxable` registered during a request, such as a service the container
+  builds on first use, is now restored after it. Before, it kept what that
+  request left (its tenant, for example) for every later request of the worker
+  (ADR-012). To do so, `register()` calls the service's `snapshot()` while a
+  request is open, and a failure of `snapshot()` reaches the caller of
+  `register()`: a service that registers itself in its constructor must do it
+  after its properties are set. This new failure is an exception to the
+  compatibility promise of the README, made for security.
+
+### Fixed
+
+- When the body stream of a response fails while it is sent, under PHP-FPM or
+  FrankenPHP, the JSON 500 no longer carries the headers of that response (its
+  cookies, `Cache-Control`, `Content-Length` or `Content-Encoding`) nor the part
+  of its body that PHP still held. Headers of other names, which your front
+  controller sets itself with `header()`, stay on the 500. Once output has left
+  PHP, the response is cut, as before: read what can fail before you return the
+  response. With `zlib.output_compression` on, PHP keeps what it has compressed:
+  the 500 of a body that fails after 16 KiB still stands after that part.
+- Under Swoole, the JSON 500 for a response whose body stream fails no longer
+  carries the headers of that response: the driver reads the body before it sets
+  the status and the headers.
+- A PSR-3 logger or an error handler that throws, for example because the disk is
+  full, no longer ends the worker before the JSON 500 is sent. The request is
+  answered, the worker goes on and the record is lost: PHP's error log names the
+  first such failure of the worker (under PHP-FPM, of the request) by class, file
+  and line. Watch that log.
+- A handler that leaves an output buffer open which PHP does not let go, such as
+  `ob_gzhandler` after `ob_flush()`, no longer keeps a PHP-FPM or FrankenPHP
+  worker busy for ever: the request is answered, and what that buffer holds is
+  the beginning of the body. Close such a buffer in the code that opens it.
+
+### Changed
+
+- **`kariricode/exception` ^3.0 is required.** 2.x is no longer accepted, because its support ends.
+  Exception 3.0 changes no class, family, code or message of the exceptions of this package. Only code that
+  uses `InvalidCodeBlockException`, `InvalidErrorCodeTableException` or `InvalidFailureException` of
+  `kariricode/exception` may have to change: 3.0 replaces the last two by six classes, and every one is
+  built by a named constructor. See its
+  [upgrade guide](https://github.com/KaririCode-PHP/exception/blob/main/UPGRADE.md#upgrading-from-2x-to-30).
+  The other KaririCode packages of the application have to accept 3.0 too, as `kariricode/http` does from
+  6.3.0 on and `kariricode/error-handling` from 2.3.0 on. This package does not require them, so name them
+  in the update: `composer update "kariricode/*"`.
+- For the development of this package only: the tests that check a refusal form the group `fail-closed`, which
+  `composer security` runs, and the cognitive complexity of a method is at most 15 by the rule of DevKit
+  (Specification 4.10.1, E-099).
+- The package declares KaririCode Specification 4.11.0 (`extra.kariricode.spec`), and its quality
+  record is [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIANCE.md). CI runs the gates with
+  KaririCode DevKit 1.15.0, pinned by version and SHA-256.
+
+### Documentation
+
+- SECURITY.md and the README say what to configure in a proxy in front of
+  PHP-FPM or Swoole: it must drop header names with an underscore, because
+  `X_Forwarded_For` is read as `X-Forwarded-For` there.
+- The README opens with what the library is for, its use cases and its feature
+  families (Specification 4.11.0 §17.2, E-101).
+
 ## [6.2.0] — 2026-12-22
 
 ### Added

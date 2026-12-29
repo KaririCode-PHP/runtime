@@ -56,7 +56,56 @@ use Throwable;
  *
  * Example:
  *
- *     Runtime::boot(new WorkerConfig(DriverType::RoadRunner, memoryLimitMb: 256))->run($kernel);
+ * ```php
+ * use KaririCode\Http\Core\Factory\HttpFactory;
+ * use KaririCode\Runtime\Core\Driver\RoadRunnerDriver;
+ * use KaririCode\Runtime\Core\Http\HttpMessageFactory;
+ * use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
+ * use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+ * use Psr\Http\Message\ResponseInterface;
+ * use Psr\Http\Message\ServerRequestInterface;
+ * use Psr\Http\Server\RequestHandlerInterface;
+ * use Spiral\RoadRunner\Http\PSR7WorkerInterface;
+ * use Spiral\RoadRunner\WorkerInterface;
+ *
+ * $handler = new class implements RequestHandlerInterface {
+ *     public function handle(ServerRequestInterface $request): ResponseInterface
+ *     {
+ *         return (new HttpFactory())->createResponse(204);
+ *     }
+ * };
+ * // stands in for the RoadRunner server: one request, then the order to stop
+ * $worker = new class implements PSR7WorkerInterface {
+ *     public array $statuses = [];
+ *     private int $waiting = 1;
+ *
+ *     public function waitRequest(): ?ServerRequestInterface
+ *     {
+ *         return $this->waiting-- > 0
+ *             ? (new HttpFactory())->createServerRequest('GET', '/orders')
+ *             : null;
+ *     }
+ *
+ *     public function respond(ResponseInterface $response): void
+ *     {
+ *         $this->statuses[] = $response->getStatusCode();
+ *     }
+ *
+ *     public function getWorker(): WorkerInterface
+ *     {
+ *         throw new LogicException('Asked for only when the worker recycles.');
+ *     }
+ * };
+ * $driver = new RoadRunnerDriver(
+ *     new RequestSandbox(),
+ *     new WorkerLifecycle(),
+ *     new HttpMessageFactory(),
+ *     $worker,
+ * );
+ * $driver->serve($handler);
+ *
+ * assert($worker->statuses === [204]);
+ * ```
  *
  * References: ADR-003, ADR-005; SPEC-001 §4. ARFA 1.3 P4: transport
  * adapter.
