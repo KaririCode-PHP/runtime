@@ -4,7 +4,7 @@
 |---|---|
 | Package | `kariricode/runtime` |
 | Version | 6.3.0 |
-| Architecture | ARFA 1.3 — **Level 1 (Structural)**: P1, P4, P5 |
+| Architecture | ARFA 1.3 — **Level 1 (Core)**: P1, P4, P5 |
 | Code quality | KaririCode Specification 4.11.0 ([QD-V4110-COMPLIANCE](../quality/QD-V4110-COMPLIANCE.md)) |
 | Error codes | RT 9400–9499 (`RtCode`, kariricode/exception) |
 | PHP | ^8.4 |

@@ -4,6 +4,10 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 
 ## [Unreleased]
 
+### Documentation
+
+- SPEC-001 calls ARFA level 1 by its name in the standard, Core.
+
 ## [6.3.0] — 2026-12-28
 
 ### Security
