@@ -197,9 +197,15 @@ final class HttpMessageFactory
 
     // ── Responses ────────────────────────────────────────────────────────
 
-    public function serverErrorResponse(): ResponseInterface
+    public function serverErrorResponse(?string $correlationId = null): ResponseInterface
     {
-        return $this->jsonError(500, 'Internal Server Error');
+        $response = $this->jsonError(500, 'Internal Server Error');
+
+        if ($correlationId === null || preg_match('/\A[A-Za-z0-9._-]{1,128}\z/', $correlationId) !== 1) {
+            return $response;
+        }
+
+        return $response->withHeader('X-Correlation-ID', $correlationId);
     }
 
     public function badRequestResponse(): ResponseInterface
@@ -250,7 +256,7 @@ final class HttpMessageFactory
      * appending a JSON body would corrupt the response, so nothing more
      * is sent.
      */
-    public function emitServerError(): void
+    public function emitServerError(?string $correlationId = null): void
     {
         $this->discardApplicationBuffers();
 
@@ -262,7 +268,7 @@ final class HttpMessageFactory
             ob_clean();
         }
 
-        $this->emit($this->serverErrorResponse());
+        $this->emit($this->serverErrorResponse($correlationId));
     }
 
     // ── Internals ────────────────────────────────────────────────────────

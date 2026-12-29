@@ -120,7 +120,7 @@ final class FrankenPhpDriver implements RuntimeDriver
         $this->lifecycle->emit(WorkerEvent::Started);
 
         $handleRequest = function () use ($handler): void {
-            $this->cycle->run(
+            $this->cycle->runWithCorrelation(
                 function () use ($handler): void {
                     $this->messageFactory->emit($handler->handle($this->messageFactory->fromGlobals()));
                 },

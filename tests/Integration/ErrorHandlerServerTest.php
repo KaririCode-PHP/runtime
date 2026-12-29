@@ -93,6 +93,7 @@ final class ErrorHandlerServerTest extends TestCase
         $response = $this->get('/warning', 'req-42');
 
         self::assertSame(500, $response['status']);
+        self::assertSame(['X-Correlation-ID: req-42'], $response['ids']);
         self::assertSame('{"error":"Internal Server Error"}', $response['body']);
         self::assertSame(['req-42 ErrorException: file_get_contents(/nonexistent/settings.json): Failed to open stream: No such file or directory'], $this->reports());
     }
@@ -104,8 +105,21 @@ final class ErrorHandlerServerTest extends TestCase
         $response = $this->get('/boom', 'req-43');
 
         self::assertSame(500, $response['status']);
+        self::assertSame(['X-Correlation-ID: req-43'], $response['ids']);
         self::assertStringNotContainsString('canary', $response['body']);
         self::assertSame(['req-43 LogicException: connection to db.internal refused for user root (canary 7f3a9c)'], $this->reports());
+    }
+
+    #[Test]
+    public function theHeaderUsesTheReportedIdInsteadOfEchoingTheRequest(): void
+    {
+        $response = $this->get('/boom', 'invalid id');
+        $reports = $this->reports();
+
+        self::assertCount(1, $reports);
+        $id = explode(' ', $reports[0], 2)[0];
+        self::assertMatchesRegularExpression('/\A[a-f0-9]{32}\z/', $id);
+        self::assertSame(['X-Correlation-ID: ' . $id], $response['ids']);
     }
 
     #[Test]
@@ -114,6 +128,7 @@ final class ErrorHandlerServerTest extends TestCase
         $response = $this->get('/', 'req-44');
 
         self::assertSame(200, $response['status']);
+        self::assertSame([], $response['ids']);
         self::assertSame('hello', $response['body']);
         self::assertSame([], $this->reports());
     }
@@ -125,7 +140,7 @@ final class ErrorHandlerServerTest extends TestCase
     }
 
     /**
-     * @return array{status: int, body: string}
+     * @return array{status: int, body: string, ids: list<string>}
      */
     private function get(string $path, string $requestId): array
     {
@@ -134,6 +149,8 @@ final class ErrorHandlerServerTest extends TestCase
         $headers = http_get_last_response_headers() ?? [];
         $status = preg_match('#^HTTP/\S+ (\d{3})#', $headers[0] ?? '', $match) === 1 ? (int) $match[1] : 0;
 
-        return ['status' => $status, 'body' => is_string($body) ? $body : ''];
+        $ids = array_values(array_filter($headers, static fn(string $line): bool => str_starts_with($line, 'X-Correlation-ID: ')));
+
+        return ['ids' => $ids, 'status' => $status, 'body' => is_string($body) ? $body : ''];
     }
 }

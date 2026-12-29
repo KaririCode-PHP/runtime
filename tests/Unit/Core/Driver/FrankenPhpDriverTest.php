@@ -38,6 +38,26 @@ final class FrankenPhpDriverTest extends TestCase
     }
 
     #[Test]
+    public function aReportedFailureEmitsTheIncidentHeader(): void
+    {
+        $lifecycle = new WorkerLifecycle();
+        $lifecycle->useErrorHandler(new \KaririCode\Runtime\Tests\Fixture\RecordingErrorHandler('sapi-7'));
+        $this->driver = new FrankenPhpDriver(new RequestSandbox(), $lifecycle, new HttpMessageFactory());
+        FrankenPhpSimulator::reset(pendingRequests: 1);
+        $this->driver->configure(new WorkerConfig(DriverType::FrankenPhp, maxRequests: 1));
+        SapiHeaders::record();
+        ob_start();
+
+        try {
+            $this->driver->serve(new CallbackHandler(static fn() => throw new LogicException('private')));
+            self::assertContains(['X-Correlation-ID: sapi-7', true, 500], SapiHeaders::$headers);
+        } finally {
+            ob_end_clean();
+            SapiHeaders::stop();
+        }
+    }
+
+    #[Test]
     public function recyclesAfterMaxRequestsEvenThoughTheSapiIgnoresCallbackReturns(): void
     {
         // Regression: v4.0.4 returned false from the callback to stop; the SAPI

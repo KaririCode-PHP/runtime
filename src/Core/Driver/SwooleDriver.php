@@ -135,13 +135,13 @@ final class SwooleDriver implements RuntimeDriver
         $server->on('request', function (Request $request, Response $response) use ($handler): void {
             $this->responseEnded = false;
 
-            $this->cycle->run(
+            $this->cycle->runWithCorrelation(
                 function () use ($handler, $request, $response): void {
                     $this->write($response, $handler->handle($this->toServerRequest($request)));
                 },
-                function () use ($response): void {
+                function (?string $correlationId) use ($response): void {
                     if (!$this->responseEnded) {
-                        $this->write($response, $this->messageFactory->serverErrorResponse());
+                        $this->write($response, $this->messageFactory->serverErrorResponse($correlationId));
                     }
                 },
             );

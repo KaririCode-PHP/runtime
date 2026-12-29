@@ -182,7 +182,7 @@ final class WorkerLifecycleTest extends TestCase
         $lifecycle->useErrorHandler($errorHandler);
 
         $lines = $this->errorLogOf(static function () use ($lifecycle): void {
-            $lifecycle->requestFailed(new LogicException('boom'));
+            self::assertNull($lifecycle->reportRequestFailure(new LogicException('boom')));
         });
 
         self::assertSame([WorkerEvent::RequestFailed], $hook->events);

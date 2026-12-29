@@ -4,6 +4,11 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 
 ## [Unreleased]
 
+### Added
+
+- Built-in drivers include the reported X-Correlation-ID on generic 500
+  responses when available. The response body is unchanged (ADR-013).
+
 ## [6.3.0] — 2026-12-28
 
 ### Security

@@ -96,7 +96,7 @@ final class PhpFpmDriver implements RuntimeDriver
     {
         $this->lifecycle->emit(WorkerEvent::Started);
 
-        $this->cycle->run(
+        $this->cycle->runWithCorrelation(
             function () use ($handler): void {
                 $this->messageFactory->emit($handler->handle($this->messageFactory->fromGlobals()));
             },

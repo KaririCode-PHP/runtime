@@ -169,12 +169,12 @@ final class RoadRunnerDriver implements RuntimeDriver
                 break;
             }
 
-            $this->cycle->run(
+            $this->cycle->runWithCorrelation(
                 static function () use ($worker, $handler, $request): void {
                     $worker->respond($handler->handle($request));
                 },
-                function () use ($worker): void {
-                    $worker->respond($this->messageFactory->serverErrorResponse());
+                function (?string $correlationId) use ($worker): void {
+                    $worker->respond($this->messageFactory->serverErrorResponse($correlationId));
                 },
             );
 

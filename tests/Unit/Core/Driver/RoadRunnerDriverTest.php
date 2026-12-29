@@ -39,6 +39,23 @@ final class RoadRunnerDriverTest extends TestCase
     }
 
     #[Test]
+    public function aReportedFailureCarriesItsIdOnlyOnTheFailedRequest(): void
+    {
+        $fake = new FakePsr7Worker([new ServerRequest('GET', '/fail'), new ServerRequest('GET', '/ok'), null], self::createStub(WorkerInterface::class));
+        $net = new \KaririCode\Runtime\Tests\Fixture\RecordingErrorHandler('rr-7');
+        $lifecycle = new WorkerLifecycle($this->logger);
+        $lifecycle->useErrorHandler($net);
+        $driver = new RoadRunnerDriver(new RequestSandbox(), $lifecycle, new HttpMessageFactory(), $fake);
+        $driver->configure(new WorkerConfig(DriverType::RoadRunner, maxRequests: 0));
+        $driver->serve(new CallbackHandler(static fn($request) => $request->getUri()->getPath() === '/fail' ? throw new LogicException('private') : new Response(204)));
+
+        self::assertSame(['rr-7'], $fake->responses[0]->getHeader('X-Correlation-ID'));
+        self::assertFalse($fake->responses[1]->hasHeader('X-Correlation-ID'));
+        self::assertCount(1, $net->reported);
+        self::assertSame([], $this->logger->recordsAt(LogLevel::ERROR));
+    }
+
+    #[Test]
     public function servesUntilRoadRunnerStopsTheWorker(): void
     {
         $fake = new FakePsr7Worker([new ServerRequest('GET', '/a'), new ServerRequest('GET', '/b'), null], self::createStub(WorkerInterface::class));

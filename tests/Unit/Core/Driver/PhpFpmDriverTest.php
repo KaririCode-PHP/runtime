@@ -13,6 +13,7 @@ use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Tests\Fixture\CallbackHandler;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
 use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
+use KaririCode\Runtime\Tests\Fixture\SapiHeaders;
 use LogicException;
 use KaririCode\Http\Core\Message\Response;
 use PHPUnit\Framework\Attributes\Group;
@@ -35,6 +36,24 @@ final class PhpFpmDriverTest extends TestCase
         $lifecycle = new WorkerLifecycle($this->logger);
         $lifecycle->addHook($this->hook);
         $this->driver = new PhpFpmDriver(new RequestSandbox(), $lifecycle, new HttpMessageFactory());
+    }
+
+    #[Test]
+    public function aReportedFailureEmitsTheIncidentHeader(): void
+    {
+        $lifecycle = new WorkerLifecycle();
+        $lifecycle->useErrorHandler(new \KaririCode\Runtime\Tests\Fixture\RecordingErrorHandler('sapi-7'));
+        $this->driver = new PhpFpmDriver(new RequestSandbox(), $lifecycle, new HttpMessageFactory());
+        SapiHeaders::record();
+        ob_start();
+
+        try {
+            $this->driver->serve(new CallbackHandler(static fn() => throw new LogicException('private')));
+            self::assertContains(['X-Correlation-ID: sapi-7', true, 500], SapiHeaders::$headers);
+        } finally {
+            ob_end_clean();
+            SapiHeaders::stop();
+        }
     }
 
     #[Test]

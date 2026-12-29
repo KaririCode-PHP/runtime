@@ -299,7 +299,7 @@ $container->get(Runtime::class)->run($kernel);
 kariricode/error-handling 1.2's `ErrorHandlingServiceProvider` makes that binding itself, reporting to the container's PSR-3 logger when one is bound; list it next to `RuntimeServiceProvider`.
 
 - The respond closure answers what the net takes itself, an uncaught Throwable or a fatal error at shutdown; a failed request is answered by the request bracket, with the generic 500.
-- The generic 500 does not carry the correlation ID; the report does.
+- The generic 500 carries the reported ID in the X-Correlation-ID header when available and valid. Its JSON body stays unchanged. See [ADR-013](docs/adr/ADR-013-incident-correlation.md).
 - A malformed request and a failing lifecycle hook stay PSR-3 records.
 
 ## Worker recycling
@@ -374,7 +374,7 @@ Malformed values fail at boot (RT_9402) instead of silently becoming defaults. W
 - Swoole is never detected: it runs only with `KARIRICODE_RUNTIME_DRIVER=swoole` ([ADR-001](docs/adr/ADR-001-driver-abstraction.md)).
 - State kept outside the request sandbox (a service that is not registered, a static property, a global) survives between requests until the worker recycles ([ADR-002](docs/adr/ADR-002-request-sandbox.md), [ADR-003](docs/adr/ADR-003-memory-based-recycling.md)).
 - What a service held before it was registered is taken as clean: a service registered after it received the tenant of a request starts every later request with that tenant ([ADR-012](docs/adr/ADR-012-services-registered-during-a-request.md)).
-- The process-level net is opt-in: without an error handler, a PHP warning in a request stays a warning and a fatal error is left to PHP. With one, the generic 500 still carries no correlation ID; the report does ([ADR-009](docs/adr/ADR-009-the-error-handler.md)).
+- The process-level net is opt-in: without an error handler, a PHP warning in a request stays a warning and a fatal error is left to PHP. With one, a valid incident ID accompanies the generic 500 in X-Correlation-ID before response commitment ([ADR-013](docs/adr/ADR-013-incident-correlation.md)).
 
 ## Architecture
 

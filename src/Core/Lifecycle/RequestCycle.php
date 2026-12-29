@@ -98,6 +98,17 @@ final class RequestCycle
      */
     public function run(Closure $handle, Closure $respondWithServerError): void
     {
+        $this->runWithCorrelation($handle, static function (?string $id) use ($respondWithServerError): void {
+            $respondWithServerError();
+        });
+    }
+
+    /**
+     * @param Closure(): void $handle converts, dispatches and writes the response
+     * @param Closure(?string): void $respondWithServerError receives only this failure's incident ID
+     */
+    public function runWithCorrelation(Closure $handle, Closure $respondWithServerError): void
+    {
         $this->lifecycle->emit(WorkerEvent::RequestBegin);
 
         $startNs = hrtime(true);
@@ -109,8 +120,7 @@ final class RequestCycle
             $handle();
         } catch (Throwable $exception) {
             $failed = true;
-            $this->lifecycle->requestFailed($exception);
-            $respondWithServerError();
+            $respondWithServerError($this->lifecycle->reportRequestFailure($exception));
         } finally {
             $this->record($failed, hrtime(true) - $startNs);
 

@@ -137,17 +137,29 @@ final class WorkerLifecycle
     /** The request handler threw; the client received a generic 500. */
     public function requestFailed(Throwable $exception): void
     {
-        $this->record(function () use ($exception): void {
+        $this->reportRequestFailure($exception);
+    }
+
+    /** Reports once and returns only the incident ID for the current request (ADR-013). */
+    public function reportRequestFailure(Throwable $exception): ?string
+    {
+        $id = null;
+
+        try {
             if ($this->errorHandler === null) {
                 $this->logger->error('Unhandled exception while handling a request', [
                     'exception' => $exception,
                 ]);
             } else {
-                $this->errorHandler->report($exception);
+                $id = $this->errorHandler->report($exception)->correlationId;
             }
-        });
+        } catch (Throwable $failure) {
+            $this->nameLoss($failure);
+        }
 
         $this->emit(WorkerEvent::RequestFailed);
+
+        return $id;
     }
 
     /** The server delivered a request that could not be decoded (400). */

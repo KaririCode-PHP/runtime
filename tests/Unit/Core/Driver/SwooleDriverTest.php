@@ -55,6 +55,17 @@ final class SwooleDriverTest extends TestCase
     }
 
     #[Test]
+    public function aReportedFailureCarriesTheIncidentId(): void
+    {
+        $lifecycle = new WorkerLifecycle();
+        $lifecycle->useErrorHandler(new \KaririCode\Runtime\Tests\Fixture\RecordingErrorHandler('sw-7'));
+        $this->driver = new SwooleDriver($this->sandbox, $lifecycle, new HttpMessageFactory());
+        $server = $this->serve(new CallbackHandler(static fn() => throw new LogicException('private')), new SwooleRequest('GET', '/'));
+
+        self::assertSame(['sw-7'], $server->responses[0]->headers['X-Correlation-ID']);
+    }
+
+    #[Test]
     public function startsTheServerWithTheSettingsOfTheWorker(): void
     {
         $this->driver->configure(new WorkerConfig(DriverType::Swoole, maxRequests: 9, workers: 2, listen: '127.0.0.1:8080', http2: true));

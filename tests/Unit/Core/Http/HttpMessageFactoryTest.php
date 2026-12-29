@@ -26,6 +26,19 @@ final class HttpMessageFactoryTest extends TestCase
     }
 
     #[Test]
+    public function onlyContractSafeIncidentIdsReachTheServerErrorHeader(): void
+    {
+        foreach ([null, '', 'two words', "req\r\nX-Foo: bad", "req\n", str_repeat('a', 129)] as $invalid) {
+            self::assertFalse($this->factory->serverErrorResponse($invalid)->hasHeader('X-Correlation-ID'));
+        }
+        foreach (['0', 'id.A_b-1', str_repeat('a', 128)] as $safe) {
+            $response = $this->factory->serverErrorResponse($safe);
+            self::assertSame([$safe], $response->getHeader('X-Correlation-ID'));
+            self::assertSame('{"error":"Internal Server Error"}', (string) $response->getBody());
+        }
+    }
+
+    #[Test]
     public function swooleKeepsTheOriginalQueryAndSeparateParsedData(): void
     {
         $request = $this->factory->fromSwoole(
