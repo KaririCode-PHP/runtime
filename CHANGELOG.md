@@ -8,6 +8,11 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 
 - SPEC-001 calls ARFA level 1 by its name in the standard, Core.
 
+### Tests
+
+- The development requirement on `kariricode/http` accepts 7.0 beside 6.x. The drivers use its
+  factories and messages, which 7.0 keeps.
+
 ## [6.3.0] — 2026-12-28
 
 ### Security
