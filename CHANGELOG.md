@@ -4,6 +4,11 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 
 ## [Unreleased]
 
+### Tests
+
+- The development requirement on `kariricode/http` accepts 7.0 beside 6.x. The drivers use its
+  factories and messages, which 7.0 keeps.
+
 ## [6.4.0] — 2027-01-02
 
 ### Fixed
