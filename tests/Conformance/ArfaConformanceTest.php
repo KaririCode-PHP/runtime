@@ -58,6 +58,7 @@ final class ArfaConformanceTest extends TestCase
         'InvalidListenAddressException',
         'InvalidWorkerSettingException',
         'MissingDependencyException',
+        'ResponseNotSentException',
         'SandboxException',
         'UnknownDriverException',
     ];
@@ -359,7 +360,7 @@ final class ArfaConformanceTest extends TestCase
             $codes[$case->value] = $case->name;
         }
 
-        self::assertCount(8, $codes);
+        self::assertCount(9, $codes);
         self::assertSame('RT', RtCode::prefix());
         self::assertSame([self::ERROR_CODE_MIN, self::ERROR_CODE_MAX], [RtCode::block()->first, RtCode::block()->last]);
     }

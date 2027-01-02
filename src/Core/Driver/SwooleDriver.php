@@ -5,12 +5,13 @@ declare(strict_types=1);
 namespace KaririCode\Runtime\Core\Driver;
 
 use KaririCode\Runtime\Contract\RuntimeDriver;
-use KaririCode\Runtime\Enum\DriverType;
-use KaririCode\Runtime\Enum\WorkerEvent;
 use KaririCode\Runtime\Core\Http\HttpMessageFactory;
 use KaririCode\Runtime\Core\Lifecycle\RequestCycle;
 use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
 use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
+use KaririCode\Runtime\Enum\DriverType;
+use KaririCode\Runtime\Enum\WorkerEvent;
+use KaririCode\Runtime\Exception\ResponseNotSentException;
 use KaririCode\Runtime\ValueObject\ListenAddress;
 use KaririCode\Runtime\ValueObject\RuntimeResult;
 use KaririCode\Runtime\ValueObject\WorkerConfig;
@@ -20,6 +21,7 @@ use Psr\Http\Server\RequestHandlerInterface;
 use Swoole\Http\Request;
 use Swoole\Http\Response;
 use Swoole\Http\Server;
+use Throwable;
 
 // ── SwooleDriver ─────────────────────────────────────────────────────
 // Swoole (or OpenSwoole, whose v22+ keeps the \Swoole namespace)
@@ -42,6 +44,11 @@ use Swoole\Http\Server;
 // The whole body is read before the status and the headers are set:
 // Swoole keeps them until end(), so a body that failed after them would
 // leave them in the generic 500.
+//
+// end() returns false when the client has left, which is no failure of
+// the request, and when the server refuses the content. Swoole 6 and
+// OpenSwoole 25 say isWritable() is false after both, so the code of the
+// last error tells them apart.
 // ─────────────────────────────────────────────────────────────────────
 
 /**
@@ -82,12 +89,12 @@ use Swoole\Http\Server;
  */
 final class SwooleDriver implements RuntimeDriver
 {
+    /** SWOOLE_ERROR_DATA_LENGTH_TOO_LARGE, which Swoole and OpenSwoole share. */
+    private const int CONTENT_TOO_LARGE = 1203;
+
     private WorkerConfig $config;
 
     private RequestCycle $cycle;
-
-    /** Whether the current request's response was ended (one request at a time per process). */
-    private bool $responseEnded = false;
 
     public function __construct(
         private readonly RequestSandbox $sandbox,
@@ -133,15 +140,17 @@ final class SwooleDriver implements RuntimeDriver
         });
 
         $server->on('request', function (Request $request, Response $response) use ($handler): void {
-            $this->responseEnded = false;
-
             $this->cycle->run(
                 function () use ($handler, $request, $response): void {
                     $this->write($response, $handler->handle($this->toServerRequest($request)));
                 },
                 function () use ($response): void {
-                    if (!$this->responseEnded) {
-                        $this->write($response, $this->messageFactory->serverErrorResponse());
+                    try {
+                        if ($response->isWritable() === true) {
+                            $this->write($response, $this->messageFactory->serverErrorResponse());
+                        }
+                    } catch (Throwable) {
+                        // The first failure is recorded; a second one must not end the worker
                     }
                 },
             );
@@ -191,8 +200,21 @@ final class SwooleDriver implements RuntimeDriver
             $response->header((string) $name, $values);
         }
 
-        $response->end($content);
-        $this->responseEnded = true;
+        if ($response->end($content) === false && ($response->isWritable() === true || self::lastError() === self::CONTENT_TOO_LARGE)) {
+            throw ResponseNotSentException::refusedBySwoole(strlen($content));
+        }
+    }
+
+    /** OpenSwoole has the function in a class of its own. */
+    private static function lastError(): int
+    {
+        foreach (['swoole_last_error', 'OpenSwoole\Util::getLastErrorCode'] as $function) {
+            if (is_callable($function)) {
+                return self::intOrZero($function());
+            }
+        }
+
+        return 0;
     }
 
     /**
@@ -204,6 +226,11 @@ final class SwooleDriver implements RuntimeDriver
     private static function arrayOrEmpty(mixed $value): array
     {
         return is_array($value) ? $value : [];
+    }
+
+    private static function intOrZero(mixed $value): int
+    {
+        return is_int($value) ? $value : 0;
     }
 
     /** rawContent() returns false when Swoole fails to read the body. */

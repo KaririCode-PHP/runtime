@@ -12,10 +12,12 @@ use KaririCode\Runtime\Core\Lifecycle\WorkerLifecycle;
 use KaririCode\Runtime\Core\Sandbox\RequestSandbox;
 use KaririCode\Runtime\Enum\DriverType;
 use KaririCode\Runtime\Enum\WorkerEvent;
+use KaririCode\Runtime\Exception\ResponseNotSentException;
 use KaririCode\Runtime\Exception\SandboxException;
 use KaririCode\Runtime\Tests\Fixture\BrokenBody;
 use KaririCode\Runtime\Tests\Fixture\CallbackHandler;
 use KaririCode\Runtime\Tests\Fixture\RecordingHook;
+use KaririCode\Runtime\Tests\Fixture\RecordingLogger;
 use KaririCode\Runtime\Tests\Fixture\StatefulService;
 use KaririCode\Runtime\Tests\Fixture\SwooleRequest;
 use KaririCode\Runtime\Tests\Fixture\SwooleResponse;
@@ -26,6 +28,7 @@ use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Psr\Http\Message\ServerRequestInterface;
+use Psr\Log\LogLevel;
 use stdClass;
 
 /**
@@ -37,6 +40,8 @@ final class SwooleDriverTest extends TestCase
 {
     private RecordingHook $hook;
 
+    private RecordingLogger $logger;
+
     private RequestSandbox $sandbox;
 
     private SwooleDriver $driver;
@@ -47,9 +52,11 @@ final class SwooleDriverTest extends TestCase
             self::markTestSkipped('Swoole is loaded here: its classes cannot be replaced.');
         }
 
+        SwooleResponse::reset();
         $this->hook = new RecordingHook();
         $this->sandbox = new RequestSandbox();
-        $lifecycle = new WorkerLifecycle();
+        $this->logger = new RecordingLogger();
+        $lifecycle = new WorkerLifecycle($this->logger);
         $lifecycle->addHook($this->hook);
         $this->driver = new SwooleDriver($this->sandbox, $lifecycle, new HttpMessageFactory());
     }
@@ -149,6 +156,53 @@ final class SwooleDriverTest extends TestCase
         $this->assertGeneric500($server->responses[0]);
     }
 
+    #[Group('fail-closed')]
+    #[Test]
+    public function aResponseThatTheServerRefusesIsAFailureThatIsLogged(): void
+    {
+        SwooleResponse::$limit = 50;
+        $this->serve($this->bodies(str_repeat('x', 51), str_repeat('x', 50)), new SwooleRequest('GET', '/'), new SwooleRequest('GET', '/'));
+
+        self::assertSame([[], [str_repeat('x', 50)]], $this->sent(), 'the response is closed after the refusal: nothing else can be sent');
+        self::assertSame([1, 1], [$this->driver->metrics()->requestsHandled, $this->driver->metrics()->requestsFailed]);
+        self::assertEquals([ResponseNotSentException::refusedBySwoole(51)->getMessage()], array_map(static fn(mixed $failure): string => $failure instanceof ResponseNotSentException ? $failure->getMessage() : '', $this->logged()));
+    }
+
+    #[Test]
+    public function aClientThatLeftIsNoFailureOfTheRequest(): void
+    {
+        SwooleResponse::$clientLeft = true;
+        $this->serve($this->bodies('ok'), new SwooleRequest('GET', '/'));
+
+        self::assertSame([1, 0], [$this->driver->metrics()->requestsHandled, $this->driver->metrics()->requestsFailed]);
+        self::assertSame([], $this->logged());
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function aResponseStillOpenAfterTheRefusalGetsTheGeneric500(): void
+    {
+        SwooleResponse::$limit = 50;
+        SwooleResponse::$openAfterRefusal = true;
+        $this->serve($this->bodies(str_repeat('x', 51)), new SwooleRequest('GET', '/'));
+
+        self::assertSame([['{"error":"Internal Server Error"}']], $this->sent());
+        self::assertSame(500, SwooleServer::$last?->responses[0]->status);
+    }
+
+    #[Group('fail-closed')]
+    #[Test]
+    public function aGeneric500ThatIsRefusedTooDoesNotEndTheWorker(): void
+    {
+        SwooleResponse::$limit = 5;
+        SwooleResponse::$openAfterRefusal = true;
+        $this->serve($this->bodies('too long', 'ok'), new SwooleRequest('GET', '/'), new SwooleRequest('GET', '/'));
+
+        self::assertSame([[], ['ok']], $this->sent());
+        self::assertSame([1, 1], [$this->driver->metrics()->requestsHandled, $this->driver->metrics()->requestsFailed]);
+        self::assertCount(1, $this->logged(), 'the first failure is the one that is logged');
+    }
+
     #[Test]
     public function aServiceRegisteredDuringARequestIsRestoredAfterIt(): void
     {
@@ -211,6 +265,26 @@ final class SwooleDriverTest extends TestCase
         self::assertInstanceOf(SandboxException::class, $failure);
         self::assertCount(1, $handler->received, 'no request is served with the state of another');
         self::assertSame(['ok'], SwooleServer::$last?->responses[0]->sent, 'the answer of the request itself stands');
+    }
+
+    /** Answers the requests with these bodies, one after the other. */
+    private function bodies(string ...$bodies): CallbackHandler
+    {
+        return new CallbackHandler(static function () use (&$bodies): Response {
+            return new Response(200, '', [], Stream::fromString((string) array_shift($bodies)));
+        });
+    }
+
+    /** @return list<list<string>> */
+    private function sent(): array
+    {
+        return array_map(static fn(SwooleResponse $response): array => $response->sent, SwooleServer::$last->responses ?? []);
+    }
+
+    /** @return list<mixed> the failures that reached the logger */
+    private function logged(): array
+    {
+        return array_map(static fn(array $record): mixed => $record['context']['exception'] ?? null, $this->logger->recordsAt(LogLevel::ERROR));
     }
 
     private function assertGeneric500(SwooleResponse $response): void

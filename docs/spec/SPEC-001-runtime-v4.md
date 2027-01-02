@@ -55,7 +55,7 @@ Runtime::run(handler): never
 |---|---|---|---|---|
 | FrankenPHP | `frankenphp_handle_request()` + `FRANKENPHP_WORKER` | `while (frankenphp_handle_request($cb))`, `ignore_user_abort(true)` | `break` after response (maxRequests, memoryLimitMb) | SAPI emitter, generic 500 |
 | RoadRunner | `RR_MODE === 'http'` (other modes → RT_9401) | `waitRequest()` until null | `stop()` + continue handshake (maxRequests, memoryLimitMb) | `respond(500)`; malformed payload → 400 |
-| Swoole | never detected (explicit only) | `Server::start()`, `enable_coroutine => false` | native `max_request` (maxRequests only) | `Response::end()` 500 if not yet ended |
+| Swoole | never detected (explicit only) | `Server::start()`, `enable_coroutine => false` | native `max_request` (maxRequests only) | `Response::end()` 500 while the response is writable |
 | PHP-FPM | default | one request | php-fpm `pm.max_requests` | SAPI emitter, generic 500 |
 
 ## 5. Request Cycle Guarantees
@@ -93,6 +93,7 @@ Worker count for other runtimes is configured in the server: Caddyfile `worker {
 | RT_9411 | `InvalidListenAddressException::unterminatedIpv6`, `textAfterIpv6`, `missingHost`, `portOutOfRange` | `ListenAddress::fromString()` | no (boot) |
 | RT_9420 | `ContainerEntryException::unexpectedType` | `RuntimeFactory` | no (boot) |
 | RT_9430 | `SandboxException::restoreFailed` | `RequestSandbox::after()` | no (ends the worker) |
+| RT_9440 | `ResponseNotSentException::refusedBySwoole` | `SwooleDriver` | no (logged; the client gets no body) |
 
 Every exception implements the marker `RuntimeException` and extends the kariricode/exception base of one family: Configuration (the six classes of 9400–9411, which implement the interface `ConfigurationException`), ContainerFailure (`ContainerEntryException`) and Runtime (`SandboxException`). Each code has its own final class, built only by its named constructors, one per rule (ADR-010). A rejected value stays out of the message, in a typed property of its class (E-047; ADR-008, ADR-010).
 
@@ -122,7 +123,7 @@ PSR-3 records: `error` (handler failure without an error handler, hook failure, 
 3. The body streams in 8 KiB chunks after `rewind()`; nothing is sent twice once headers are out.
 4. When the body fails while it is sent and no output has left PHP, `emit()` removes the headers it had set, by name, and `emitServerError()` empties the output buffer, where PHP lets it be cleaned, before it writes the generic 500. With `zlib.output_compression` on, PHP does not let go of what it has compressed (from 16 KiB on, or from the size the setting names), and the generic 500 stands after it. Headers of other names, set with `header()` by the front controller or the application, stay. Once output has left PHP (with `output_buffering=0` from the first chunk on, else when that buffer is full), the response is cut and nothing more is sent.
 
-**Swoole emission.** The driver reads the whole body, then sets the status and the headers, each with the list of its values, and `end()` sends all of it: a body that fails leaves nothing in the generic 500.
+**Swoole emission.** The driver reads the whole body, then sets the status and the headers, each with the list of its values, and `end()` sends all of it: a body that fails leaves nothing in the generic 500. When `end()` returns false because Swoole refuses the content (error 1203, larger than `output_buffer_size` in process mode), the request fails with RT_9440; when it does because the client has left, the request counts as handled.
 
 ## 10. Server Configuration
 
@@ -226,14 +227,14 @@ The last column is the QD-V433 record; CI confirms it on PHP 8.4 and, with the l
 | `src/Contract` | 3 | RuntimeDriver, Sandboxable, WorkerLifecycleHook |
 | `src/Core/Driver` | 4 | FrankenPhpDriver, PhpFpmDriver, RoadRunnerDriver, SwooleDriver |
 | `src/Enum` | 3 | DriverType, RecycleReason, WorkerEvent |
-| `src/Exception` | 11 | RtCode, RuntimeException (marker), ConfigurationException (interface), UnknownDriverException, DriverUnavailableException, InvalidEnvironmentValueException, MissingDependencyException, InvalidWorkerSettingException, InvalidListenAddressException, ContainerEntryException, SandboxException |
+| `src/Exception` | 12 | RtCode, RuntimeException (marker), ConfigurationException (interface), UnknownDriverException, DriverUnavailableException, InvalidEnvironmentValueException, MissingDependencyException, InvalidWorkerSettingException, InvalidListenAddressException, ContainerEntryException, SandboxException, ResponseNotSentException |
 | `src/Core/Http` | 1 | HttpMessageFactory |
 | `src/Core/Lifecycle` | 2 | RequestCycle, WorkerLifecycle |
 | `src/Provider` | 2 | RuntimeFactory, RuntimeServiceProvider |
 | `src/Core/Sandbox` | 2 | RequestSandbox, SandboxSnapshot |
 | `src/ValueObject` | 3 | ListenAddress, RuntimeResult, WorkerConfig |
 | `src` | 1 | Runtime |
-| **src total** | **33** | |
+| **src total** | **34** | |
 | `tests` | 50 | Unit (19), Integration (2 + 2 front controllers), Conformance (6), fixtures and stand-ins for the servers (20), bootstrap |
 | `docs` | 17 | ADR-001–012, SPEC-001, four quality records |
 | root | 17 | README, CHANGELOG, CONTRIBUTING, SECURITY, LICENSE, composer.json, composer.lock, devkit.php, phpunit.xml.dist, phpstan.neon, psalm.xml, infection.json5, .php-cs-fixer.dist.php, .gitignore, .gitattributes, `.github/workflows/ci.yml`, `tools/` (complexity, SBOM, secret scan) |

@@ -10,6 +10,7 @@ use KaririCode\Runtime\Exception\ContainerEntryException;
 use KaririCode\Runtime\Exception\InvalidEnvironmentValueException;
 use KaririCode\Runtime\Exception\InvalidListenAddressException;
 use KaririCode\Runtime\Exception\InvalidWorkerSettingException;
+use KaririCode\Runtime\Exception\ResponseNotSentException;
 use KaririCode\Runtime\Exception\RtCode;
 use KaririCode\Runtime\Exception\SandboxException;
 use KaririCode\Runtime\Exception\UnknownDriverException;
@@ -24,6 +25,7 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(InvalidWorkerSettingException::class)]
 #[CoversClass(InvalidListenAddressException::class)]
 #[CoversClass(ContainerEntryException::class)]
+#[CoversClass(ResponseNotSentException::class)]
 #[CoversClass(RtCode::class)]
 final class ExceptionTest extends TestCase
 {
@@ -57,6 +59,16 @@ final class ExceptionTest extends TestCase
         self::assertSame($cause, $exception->getPrevious());
         self::assertSame('[RT_9430] RequestSandbox could not restore "tenant", "auth"; the first failure is the previous exception', $exception->getMessage());
         self::assertStringNotContainsString('connection closed', $exception->getMessage());
+    }
+
+    #[Test]
+    public function aRefusedResponseKeepsTheSizeOfItsContent(): void
+    {
+        $exception = ResponseNotSentException::refusedBySwoole(200_000);
+
+        self::assertSame(RtCode::ResponseNotSent, $exception->errorCode);
+        self::assertSame(200_000, $exception->contentLength);
+        self::assertSame('[RT_9440] Swoole refused to send a response of 200000 bytes; its option output_buffer_size limits the size of a response', $exception->getMessage());
     }
 
     #[Test]
