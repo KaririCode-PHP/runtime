@@ -420,6 +420,7 @@ Every exception implements `KaririCode\Runtime\Exception\RuntimeException`, carr
 | RT_9411 | `InvalidListenAddressException` | `unterminatedIpv6()`, `textAfterIpv6()`, `missingHost()`, `portOutOfRange()` | `$listen` | malformed listen address |
 | RT_9420 | `ContainerEntryException` | `unexpectedType()` | `$id`, `$type` | a container entry `RuntimeFactory` reads has the wrong type |
 | RT_9430 | `SandboxException` | `restoreFailed()` | `$serviceIds` | request state could not be restored; the worker ends |
+| RT_9440 | `ResponseNotSentException` | `refusedBySwoole()` | `$contentLength` | Swoole refused the content of a response; the request counts as failed and the client gets no body |
 
 ## Upgrading from 5.x
 
@@ -457,7 +458,7 @@ The ASVS 5.0 requirements, one by one, with the tests behind them:
 
 ## Compatibility
 
-The 33 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). 6.3.0 makes one exception, for security: while a request is open, `RequestSandbox::register()` calls the service's `snapshot()`, and what that throws reaches the caller ([ADR-012](docs/adr/ADR-012-services-registered-during-a-request.md)). Message texts, performance and cache or serialized formats are not part of the promise.
+The 34 public types tagged `@api` are covered: within 6.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.11.0 §32.3). 6.3.0 makes one exception, for security: while a request is open, `RequestSandbox::register()` calls the service's `snapshot()`, and what that throws reaches the caller ([ADR-012](docs/adr/ADR-012-services-registered-during-a-request.md)). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
@@ -483,7 +484,7 @@ The measured results are in [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIAN
 
 - [SPEC-001 — KaririCode\Runtime](docs/spec/SPEC-001-runtime-v4.md)
 - [Architecture decision records](docs/adr) (12)
-- [QD-V4110-COMPLIANCE: kariricode/runtime 6.3.0](docs/quality/QD-V4110-COMPLIANCE.md)
+- [QD-V4110-COMPLIANCE: kariricode/runtime 6.4.0](docs/quality/QD-V4110-COMPLIANCE.md)
 - [QD-V480-COMPLIANCE: kariricode/runtime](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/runtime](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/runtime 4.0.5](docs/quality/QD-V433-COMPLIANCE.md)

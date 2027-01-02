@@ -25,7 +25,8 @@ use KaririCode\Exception\ErrorCode;
  *              (ConfigurationException)
  *   9420-9429  Container wiring (ContainerEntryException)
  *   9430-9439  Request sandbox (SandboxException)
- *   9440-9499  reserved
+ *   9440-9449  Response (ResponseNotSentException)
+ *   9450-9499  reserved
  *
  * The 4.0.5 review numbered the same failures RT-9100 to RT-9130; the
  * block moved by +300 before the first release because 9100–9199 belongs
@@ -65,6 +66,7 @@ enum RtCode: int implements ErrorCode
     case InvalidListenAddress = 9411;
     case UnexpectedContainerEntry = 9420;
     case SandboxRestoreFailed = 9430;
+    case ResponseNotSent = 9440;
 
     #[\Override]
     public static function prefix(): string
