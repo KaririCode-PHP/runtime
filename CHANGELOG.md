@@ -4,6 +4,8 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 
 ## [Unreleased]
 
+## [6.4.0] — 2027-01-02
+
 ### Fixed
 
 - **A response that Swoole refuses to send is a failure.** When `Response::end()`

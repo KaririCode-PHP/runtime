@@ -484,7 +484,7 @@ The measured results are in [QD-V4110-COMPLIANCE](docs/quality/QD-V4110-COMPLIAN
 
 - [SPEC-001 — KaririCode\Runtime](docs/spec/SPEC-001-runtime-v4.md)
 - [Architecture decision records](docs/adr) (12)
-- [QD-V4110-COMPLIANCE: kariricode/runtime 6.3.0](docs/quality/QD-V4110-COMPLIANCE.md)
+- [QD-V4110-COMPLIANCE: kariricode/runtime 6.4.0](docs/quality/QD-V4110-COMPLIANCE.md)
 - [QD-V480-COMPLIANCE: kariricode/runtime](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/runtime](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/runtime 4.0.5](docs/quality/QD-V433-COMPLIANCE.md)

@@ -3,7 +3,7 @@
 | Field | Value |
 |---|---|
 | Package | `kariricode/runtime` |
-| Version | 6.3.0 |
+| Version | 6.4.0 |
 | Architecture | ARFA 1.3 — **Level 1 (Core)**: P1, P4, P5 |
 | Code quality | KaririCode Specification 4.11.0 ([QD-V4110-COMPLIANCE](../quality/QD-V4110-COMPLIANCE.md)) |
 | Error codes | RT 9400–9499 (`RtCode`, kariricode/exception) |
@@ -344,5 +344,5 @@ Refuted during review: OpenSwoole incompatibility — v22 keeps the `\Swoole` na
 
 ---
 
-*KaririCode\Runtime 6.3.0 — ARFA 1.3 Level 1 · KaririCode Specification 4.11.0*
+*KaririCode\Runtime 6.4.0 — ARFA 1.3 Level 1 · KaririCode Specification 4.11.0*
 *© 2025-2026 Walmir Silva. MIT License. Patent Pending.*
