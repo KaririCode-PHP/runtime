@@ -18,4 +18,9 @@ if (!extension_loaded('swoole') && !extension_loaded('openswoole')) {
     class_alias(SwooleServer::class, 'Swoole\Http\Server');
     class_alias(SwooleRequest::class, 'Swoole\Http\Request');
     class_alias(SwooleResponse::class, 'Swoole\Http\Response');
+
+    function swoole_last_error(): int
+    {
+        return SwooleResponse::$lastError;
+    }
 }

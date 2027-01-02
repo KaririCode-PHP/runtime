@@ -53,6 +53,7 @@ final class CodeBlockRegistryTest extends TestCase
             'worker settings and the listen address' => [9410, 9419],
             'container wiring' => [9420, 9429],
             'request sandbox' => [9430, 9439],
+            'response' => [9440, 9449],
         ];
 
         foreach (RtCode::cases() as $case) {

@@ -4,6 +4,17 @@ All notable changes to `kariricode/runtime`. Format: Breaking / Added / Changed 
 
 ## [Unreleased]
 
+### Fixed
+
+- **A response that Swoole refuses to send is a failure.** When `Response::end()`
+  refuses the content, because it is larger than `output_buffer_size` in process mode,
+  the client gets the status and the headers without a body. The request counted as
+  handled and nothing was reported. Now it counts as failed, and the new
+  `ResponseNotSentException` (RT_9440) reaches the logger or the error handler. A client
+  that left is no failure, as before. The modes that the driver starts on Swoole 6 and
+  OpenSwoole 25 have no such limit by default.
+- A generic 500 that Swoole cannot send either no longer ends the worker.
+
 ### Documentation
 
 - SPEC-001 calls ARFA level 1 by its name in the standard, Core.
